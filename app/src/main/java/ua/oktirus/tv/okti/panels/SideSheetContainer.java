@@ -1,0 +1,148 @@
+package ua.oktirus.tv.okti.panels;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import ua.oktirus.tv.okti.theme.ActiveTheme;
+import ua.oktirus.tv.okti.theme.ThemePalette;
+import ua.oktirus.tv.okti.views.GlyphIconView;
+import ua.oktirus.tv.okti.views.OutlinedGlyphButton;
+
+/**
+ * 1:1 recreation of the original modal SideSheetContainer (normal 680dp / wide 1050dp)
+ * with translucent backdrop scrim, gradient panel surface, 2dp accent/gold left rim line,
+ * 34sp display title, and compact 40dp close button.
+ */
+public class SideSheetContainer extends FrameLayout {
+    public interface OnCloseListener {
+        void onClose();
+    }
+
+    private final TextView eyebrowView;
+    private final TextView titleView;
+    private final FrameLayout bodyContainer;
+    private final OutlinedGlyphButton closeButton;
+    private OnCloseListener closeListener;
+
+    public SideSheetContainer(Context context, boolean wide, String eyebrow, String title) {
+        super(context);
+        ActiveTheme theme = ActiveTheme.current();
+        ThemePalette pal = theme.palette();
+        boolean compact = AdaptiveGridHelper.isCompactViewport(context);
+
+        // Translucent scrim over Home (clickable for pointer dismiss, NEVER focusable on TV D-pad!)
+        setBackgroundColor(Color.argb(176, Color.red(pal.bg), Color.green(pal.bg), Color.blue(pal.bg)));
+        setClickable(true);
+        setFocusable(false);
+        setFocusableInTouchMode(false);
+        setOnClickListener(v -> {
+            if (closeListener != null) closeListener.onClose();
+        });
+
+        LinearLayout sheet = new LinearLayout(context) {
+            private final Paint rimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            {
+                rimPaint.setColor(Color.argb(145, Color.red(pal.accent), Color.green(pal.accent), Color.blue(pal.accent)));
+            }
+            @Override
+            protected void dispatchDraw(Canvas canvas) {
+                super.dispatchDraw(canvas);
+                float rimW = ActiveTheme.dp(getContext(), 2);
+                canvas.drawRect(0f, 0f, rimW, getHeight(), rimPaint);
+            }
+        };
+        sheet.setOrientation(LinearLayout.VERTICAL);
+        sheet.setBackground(theme.createPanelBackground());
+        sheet.setClickable(true);
+        sheet.setFocusable(false);
+        sheet.setFocusableInTouchMode(false);
+        int padH = ActiveTheme.dp(context, compact ? 22 : 34);
+        int padV = ActiveTheme.dp(context, compact ? 18 : 26);
+        sheet.setPadding(padH, padV, padH, padV);
+
+        int screenW = context.getResources().getDisplayMetrics().widthPixels;
+        int desiredDp = wide ? 1050 : 680;
+        int sheetW = Math.min(ActiveTheme.dp(context, desiredDp), (int) (screenW * (wide ? 0.90f : 0.62f)));
+        LayoutParams slp = new LayoutParams(sheetW, LayoutParams.MATCH_PARENT);
+        slp.gravity = Gravity.END;
+        addView(sheet, slp);
+
+        LinearLayout header = new LinearLayout(context);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+
+        LinearLayout titles = new LinearLayout(context);
+        titles.setOrientation(LinearLayout.VERTICAL);
+
+        eyebrowView = new TextView(context);
+        eyebrowView.setText(eyebrow != null ? eyebrow.toUpperCase(java.util.Locale.getDefault()) : "");
+        eyebrowView.setTypeface(theme.getUiBold());
+        eyebrowView.setTextColor(pal.accent);
+        eyebrowView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        eyebrowView.setLetterSpacing(0.16f);
+        titles.addView(eyebrowView);
+
+        titleView = new TextView(context);
+        titleView.setText(title != null ? title : "");
+        titleView.setTypeface(theme.getDisplayBold());
+        titleView.setTextColor(pal.paper);
+        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, compact ? 26 : 34);
+        titles.addView(titleView);
+
+        header.addView(titles, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+
+        closeButton = new OutlinedGlyphButton(context);
+        closeButton.setId(View.generateViewId());
+        closeButton.setGlyph(GlyphIconView.Glyph.CLOSE);
+        closeButton.setIconSize(18);
+        closeButton.setContentDescription("Закрити");
+        closeButton.setNextFocusLeftId(closeButton.getId());
+        closeButton.setNextFocusRightId(closeButton.getId());
+        closeButton.setNextFocusUpId(closeButton.getId());
+        closeButton.setOnClickListener(v -> {
+            if (closeListener != null) closeListener.onClose();
+        });
+        int closeSize = ActiveTheme.dp(context, 40);
+        header.addView(closeButton, new LinearLayout.LayoutParams(closeSize, closeSize));
+
+        sheet.addView(header, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+
+        View divider = new View(context);
+        divider.setBackgroundColor(Color.argb(65, Color.red(pal.accent), Color.green(pal.accent), Color.blue(pal.accent)));
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, ActiveTheme.dp(context, 1));
+        dlp.topMargin = ActiveTheme.dp(context, 14);
+        dlp.bottomMargin = ActiveTheme.dp(context, 14);
+        sheet.addView(divider, dlp);
+
+        bodyContainer = new FrameLayout(context);
+        sheet.addView(bodyContainer, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f));
+    }
+
+    public void setTitle(String title) {
+        titleView.setText(title != null ? title : "");
+    }
+
+    public void setBodyView(View view) {
+        bodyContainer.removeAllViews();
+        if (view != null) {
+            bodyContainer.addView(view, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+    }
+
+    public void setOnCloseListener(OnCloseListener listener) {
+        this.closeListener = listener;
+    }
+
+    public View getCloseButton() {
+        return closeButton;
+    }
+}

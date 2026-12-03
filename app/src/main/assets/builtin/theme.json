@@ -1,0 +1,155 @@
+{
+  "schemaVersion": 1,
+  "meta": {
+    "id": "builtin",
+    "version": 1,
+    "minCoreVersion": 1,
+    "name": "Okti · Базова",
+    "subtitle": "Легка стартова тема · завантажте світи в Магазині тем",
+    "effectDriver": "builtin",
+    "glyphStyle": "minimal"
+  },
+  "palette": {
+    "bg": "#0b1320",
+    "ink": "#121f33",
+    "paper": "#eef4fa",
+    "accent": "#5bc0eb",
+    "accentSecondary": "#f2c576",
+    "gold": "#f2c576",
+    "muted": "#8ea5ba",
+    "mutedLight": "#c8d7e6",
+    "panelStart": "#15253c",
+    "panelEnd": "#0b1320",
+    "cardBg": "#121f33",
+    "cardActive": "#1d324d",
+    "cardBorder": "#5bc0eb",
+    "buttonBg": "#14243a",
+    "buttonFocus": "#223b5c",
+    "translucentBg": "#880b1320",
+    "scrimLeft": [
+      "#cc0b1320",
+      "#6e0b1320",
+      "#000b1320"
+    ],
+    "scrimBottom": [
+      "#ed0b1320",
+      "#a80b1320",
+      "#000b1320"
+    ]
+  },
+  "typography": {
+    "uiRegular": "fonts/NunitoSans.ttf",
+    "uiBold": "fonts/NunitoSans.ttf",
+    "displayRegular": "fonts/NunitoSans.ttf",
+    "displayBold": "fonts/NunitoSans.ttf",
+    "displayItalicBold": "fonts/NunitoSans.ttf"
+  },
+  "strings": {
+    "appTitle": "Okti TV",
+    "libraryTitle": "Усі застосунки",
+    "librarySubtitle": "Оберіть застосунок або закріпіть його на головному екрані",
+    "scenesTitle": "Сцени",
+    "scenesSubtitle": "Оберіть атмосферу головного екрана",
+    "effectsTitle": "Ефекти фокусу",
+    "effectsSubtitle": "Оберіть стиль підсвічування активної картки",
+    "settingsTitle": "Налаштування Okti TV",
+    "orderTitle": "Порядок обраного",
+    "gameTitle": "Okti Runner",
+    "archiveLabel": "Усі застосунки",
+    "storePromoHint": "У Налаштуваннях доступний Магазин тем — завантажте улюблені світи.",
+    "brandSubtitle": "КОЛЕКЦІЯ СВІТІВ",
+    "dockTitle": "Улюблені застосунки",
+    "archiveSubtitle": "Повний каталог",
+    "footerSignature": "Okti TV · Світи"
+  },
+  "defaults": {
+    "sceneId": "midnight_aurora",
+    "techniqueId": "halo_ring",
+    "musicId": "",
+    "highlightSoundId": "soft_bell",
+    "runnerHeroId": "spark"
+  },
+  "scenes": [
+    {
+      "id": "midnight_aurora",
+      "title": "Нічне сяйво",
+      "subtitle": "Спокійний нічний горизонт",
+      "badge": "Базова сцена Okti TV",
+      "accentHex": "#5bc0eb",
+      "darkText": false,
+      "heroTitle": "Тихий<br><em>горизонт.</em>",
+      "heroDesc": "Усі улюблені застосунки під рукою. Відкрийте Налаштування, щоб завантажити тематичні світи.",
+      "image": "scenes/scene-midnight_aurora.jpg",
+      "thumb": "scenes/thumb-midnight_aurora.webp",
+      "particles": "dust",
+      "palette": [
+        "#7cd4f5",
+        "#f2c576"
+      ]
+    },
+    {
+      "id": "warm_horizon",
+      "title": "Теплі сутінки",
+      "subtitle": "Бурштиновий вечір",
+      "badge": "Вечірня палітра Okti TV",
+      "accentHex": "#f2c576",
+      "darkText": false,
+      "heroTitle": "Вечірній<br><em>затишок.</em>",
+      "heroDesc": "Теплі сутінки для спокійного перегляду кіно та серіалів на великому екрані.",
+      "image": "scenes/scene-warm_horizon.jpg",
+      "thumb": "scenes/thumb-warm_horizon.webp",
+      "particles": "candle",
+      "palette": [
+        "#f5d28a",
+        "#e89852"
+      ]
+    }
+  ],
+  "quotes": {
+    "midnight_aurora": {
+      "id": "okti_1",
+      "author": "Okti TV",
+      "text": "Один легкий лаунчер — багато живих світів на ваш вибір."
+    },
+    "warm_horizon": {
+      "id": "okti_2",
+      "author": "Okti TV",
+      "text": "Затишний вечір починається з чистого та швидкого екрана."
+    }
+  },
+  "techniques": [
+    {
+      "id": "halo_ring",
+      "name": "Світлове кільце",
+      "subtitle": "Чистий контур Okti",
+      "accentHex": "#5bc0eb",
+      "mode": "halo_ring",
+      "description": "М’яке бірюзове світіння та тонкий контур навколо активної картки."
+    },
+    {
+      "id": "amber_pulse",
+      "name": "Бурштиновий імпульс",
+      "subtitle": "Теплий ореол",
+      "accentHex": "#f2c576",
+      "mode": "amber_pulse",
+      "description": "Спокійна золота пульсація світла з легкими іскрами."
+    }
+  ],
+  "musicTracks": [],
+  "highlightSounds": [
+    {
+      "id": "soft_bell",
+      "title": "М’який дзвін",
+      "asset": "audio/ui-focus.wav"
+    },
+    {
+      "id": "warm_chime",
+      "title": "Теплий акорд",
+      "asset": "audio/ui-chime.wav"
+    }
+  ],
+  "audio": {
+    "uiConfirm": "audio/ui-confirm.wav",
+    "uiFocusFallback": "audio/ui-focus.wav"
+  }
+}

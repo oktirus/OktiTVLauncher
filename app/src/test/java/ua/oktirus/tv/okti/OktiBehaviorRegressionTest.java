@@ -1,0 +1,620 @@
+package ua.oktirus.tv.okti;
+
+import android.content.Context;
+import android.os.Looper;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.LinearLayout;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
+import org.robolectric.android.controller.ActivityController;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.LooperMode;
+import org.robolectric.shadows.ShadowChoreographer;
+
+import ua.oktirus.tv.okti.audio.AudioController;
+import ua.oktirus.tv.okti.game.RunnerConfig;
+import ua.oktirus.tv.okti.game.RunnerPhysics;
+import ua.oktirus.tv.okti.game.ThemeRunnerView;
+import ua.oktirus.tv.okti.model.AppItem;
+import ua.oktirus.tv.okti.panels.AmbientOverlay;
+import ua.oktirus.tv.okti.panels.AppContextMenuPanel;
+import ua.oktirus.tv.okti.panels.LibraryPanel;
+import ua.oktirus.tv.okti.panels.OrderPanel;
+import ua.oktirus.tv.okti.panels.PickerGrid;
+import ua.oktirus.tv.okti.panels.SettingsPanel;
+import ua.oktirus.tv.okti.panels.SideSheetContainer;
+import ua.oktirus.tv.okti.panels.ThemeStorePanel;
+import ua.oktirus.tv.okti.prefs.PreferencesManager;
+import ua.oktirus.tv.okti.theme.ThemeManager;
+import ua.oktirus.tv.okti.theme.ThemeParser;
+import ua.oktirus.tv.okti.updates.UpdateController;
+import ua.oktirus.tv.okti.views.DockView;
+import ua.oktirus.tv.okti.views.EffectShortcutButton;
+import ua.oktirus.tv.okti.views.LauncherResourceMonitor;
+import ua.oktirus.tv.okti.views.OktiSeekBar;
+import ua.oktirus.tv.okti.views.OktiSwitch;
+import ua.oktirus.tv.okti.views.OutlinedGlyphButton;
+
+import android.os.Handler;
+import android.widget.TextView;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.time.Duration;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import static org.junit.Assert.*;
+
+/**
+ * Targeted regression guards for every TV focus, spatial nav, panel trap, Store, Order, and Runner bug.
+ */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 28, qualifiers = "w1280dp-h720dp-land-mdpi")
+@LooperMode(LooperMode.Mode.PAUSED)
+public class OktiBehaviorRegressionTest {
+
+    private static <T> T getField(Object owner, String name) throws Exception {
+        Field f = owner.getClass().getDeclaredField(name);
+        f.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        T val = (T) f.get(owner);
+        return val;
+    }
+
+    private static void flushExec(Object owner, String fieldName) throws Exception {
+        ExecutorService exec = getField(owner, fieldName);
+        if (exec != null && !exec.isShutdown()) {
+            exec.submit(() -> {}).get(5, TimeUnit.SECONDS);
+        }
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(40));
+    }
+
+    @Test
+    public void topButtonsAndSettingsControlsPreserveNativeFocusState() {
+        Context app = RuntimeEnvironment.getApplication();
+        ThemeManager.loadAndActivate(app, ThemeManager.BUILTIN_THEME_ID);
+
+        OutlinedGlyphButton btn = new OutlinedGlyphButton(app);
+        EffectShortcutButton eff = new EffectShortcutButton(app);
+        OktiSwitch sw = new OktiSwitch(app);
+        OktiSeekBar bar = new OktiSeekBar(app);
+
+        // Even if external callers attach a listener, native focus must still work without overwriting internal state
+        AtomicBoolean customCalled = new AtomicBoolean(false);
+        btn.setOnFocusChangeListener((v, hasFocus) -> customCalled.set(true));
+        eff.setOnFocusChangeListener((v, hasFocus) -> customCalled.set(true));
+        sw.setOnFocusChangeListener((v, hasFocus) -> customCalled.set(true));
+        bar.setOnFocusChangeListener((v, hasFocus) -> customCalled.set(true));
+
+        assertTrue(btn.isFocusable());
+        assertTrue(eff.isFocusable());
+        assertTrue(sw.isFocusable());
+        assertTrue(bar.isFocusable());
+        assertNotNull(btn.getOnFocusChangeListener());
+        assertNotNull(sw.getOnFocusChangeListener());
+        assertNotNull(bar.getOnFocusChangeListener());
+    }
+
+    @Test
+    public void dockWiresUpNavigationForAllCardsAndPanelsTrapHomeFocusAndMenuTogglesSettings() throws Exception {
+        ShadowChoreographer.setPaused(true);
+        Context app = RuntimeEnvironment.getApplication();
+        ThemeManager.loadAndActivate(app, ThemeManager.BUILTIN_THEME_ID);
+        ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup().visible();
+        try {
+            MainActivity activity = controller.get();
+            flushExec(getField(activity, "appManager"), "executor");
+            flushExec(getField(activity, "dockView"), "iconExecutor");
+
+            DockView dock = getField(activity, "dockView");
+            LinearLayout container = getField(dock, "container");
+            assertTrue("Dock must have multiple cards", container.getChildCount() >= 2);
+            for (int i = 0; i < container.getChildCount(); i++) {
+                View card = container.getChildAt(i);
+                assertNotEquals("Card " + i + " must have deterministic nextFocusUpId",
+                        View.NO_ID, card.getNextFocusUpId());
+                assertNotEquals("Card " + i + " must have deterministic nextFocusLeftId",
+                        View.NO_ID, card.getNextFocusLeftId());
+                assertNotEquals("Card " + i + " must have deterministic nextFocusRightId",
+                        View.NO_ID, card.getNextFocusRightId());
+            }
+
+            LinearLayout homeShell = getField(activity, "homeShell");
+            View panelContainer = getField(activity, "panelContainer");
+            assertEquals(View.GONE, panelContainer.getVisibility());
+            assertNotEquals(ViewGroup.FOCUS_BLOCK_DESCENDANTS, homeShell.getDescendantFocusability());
+
+            // KEYCODE_MENU opens Settings and blocks homeShell focus behind the side sheet
+            assertTrue(activity.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MENU)));
+            assertEquals(View.VISIBLE, panelContainer.getVisibility());
+            assertEquals("Home shell must block focus while side sheet is open",
+                    ViewGroup.FOCUS_BLOCK_DESCENDANTS, homeShell.getDescendantFocusability());
+
+            // Second KEYCODE_MENU closes Settings and restores homeShell focusability
+            assertTrue(activity.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MENU)));
+            assertEquals(View.GONE, panelContainer.getVisibility());
+            assertEquals(ViewGroup.FOCUS_AFTER_DESCENDANTS, homeShell.getDescendantFocusability());
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(40));
+        } finally {
+            controller.pause().stop().destroy();
+        }
+    }
+
+    @Test
+    public void themeStoreFocusesRealControlWhenBuiltinIsActive() throws Exception {
+        ShadowChoreographer.setPaused(true);
+        Context app = RuntimeEnvironment.getApplication();
+        ThemeManager.loadAndActivate(app, ThemeManager.BUILTIN_THEME_ID);
+        ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup().visible();
+        try {
+            MainActivity activity = controller.get();
+            View root = activity.findViewById(android.R.id.content);
+            Method openStore = MainActivity.class.getDeclaredMethod("openThemeStorePanel");
+            openStore.setAccessible(true);
+            openStore.invoke(activity);
+            ThemeStorePanel store = getField(activity, "themeStorePanel");
+            flushExec(store, "diskExecutor");
+            root.measure(View.MeasureSpec.makeMeasureSpec(1280, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY));
+            root.layout(0, 0, 1280, 720);
+            store.focusInitial();
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(40));
+
+            View focused = store.findFocus();
+            assertNotNull("Theme Store must always place focus on a real control even on Builtin theme", focused);
+            assertTrue(focused.isFocusable());
+            assertTrue(focused.isEnabled());
+
+            // Also verify vertical navigation targets primary chip (index 0) and never jumps to Delete
+            store.setCatalogForTesting(java.util.List.of(
+                    new ua.oktirus.tv.okti.store.ThemeCatalogEntry("demo1", "Demo 1", "Sub", 1, 1, 1024,
+                            "0000000000000000000000000000000000000000000000000000000000000000",
+                            "https://github.com/oktirus/OktiTVThemes/releases/download/v1/d1.zip", ""),
+                    new ua.oktirus.tv.okti.store.ThemeCatalogEntry("demo2", "Demo 2", "Sub", 1, 1, 1024,
+                            "0000000000000000000000000000000000000000000000000000000000000000",
+                            "https://github.com/oktirus/OktiTVThemes/releases/download/v1/d2.zip", "")
+            ));
+            LinearLayout listHost = getField(store, "listHost");
+            assertTrue(listHost.getChildCount() >= 3);
+            java.util.ArrayList<View> row1Btns = new java.util.ArrayList<>();
+            java.util.ArrayList<View> row2Btns = new java.util.ArrayList<>();
+            listHost.getChildAt(1).addFocusables(row1Btns, View.FOCUS_FORWARD);
+            listHost.getChildAt(2).addFocusables(row2Btns, View.FOCUS_FORWARD);
+            assertEquals("DPAD_DOWN must target next row's primary action chip",
+                    row2Btns.get(0).getId(), row1Btns.get(0).getNextFocusDownId());
+        } finally {
+            controller.pause().stop().destroy();
+        }
+    }
+
+    @Test
+    public void orderPanelDisablesFocusOnUnavailableArrows() throws Exception {
+        ShadowChoreographer.setPaused(true);
+        Context app = RuntimeEnvironment.getApplication();
+        ThemeManager.loadAndActivate(app, ThemeManager.BUILTIN_THEME_ID);
+        ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup().visible();
+        try {
+            MainActivity activity = controller.get();
+            flushExec(getField(activity, "appManager"), "executor");
+            Method openOrder = MainActivity.class.getDeclaredMethod("openOrderPanel");
+            openOrder.setAccessible(true);
+            openOrder.invoke(activity);
+            OrderPanel orderPanel = getField(activity, "orderPanel");
+            LinearLayout listHost = getField(orderPanel, "listHost");
+            assertTrue(listHost.getChildCount() >= 2);
+
+            LinearLayout firstRow = (LinearLayout) listHost.getChildAt(0);
+            View firstUpBtn = firstRow.getChildAt(1);
+            assertFalse("First row UP arrow must be disabled", firstUpBtn.isEnabled());
+            assertFalse("First row UP arrow must NOT be focusable", firstUpBtn.isFocusable());
+
+            LinearLayout lastRow = (LinearLayout) listHost.getChildAt(listHost.getChildCount() - 1);
+            View lastDownBtn = lastRow.getChildAt(2);
+            assertFalse("Last row DOWN arrow must be disabled", lastDownBtn.isEnabled());
+            assertFalse("Last row DOWN arrow must NOT be focusable", lastDownBtn.isFocusable());
+        } finally {
+            controller.pause().stop().destroy();
+        }
+    }
+
+    @Test
+    public void runnerBlocksHeroSwitchWhileRunningAndIgnoresKeyRepeat() {
+        Context app = RuntimeEnvironment.getApplication();
+        ThemeManager.loadAndActivate(app, ThemeManager.BUILTIN_THEME_ID);
+        PreferencesManager prefs = new PreferencesManager(app);
+        RunnerConfig cfg = RunnerConfig.defaultBuiltin();
+        ThemeRunnerView runnerView = new ThemeRunnerView(app, prefs, cfg);
+        try {
+            String initialHero = runnerView.getPhysics().hero;
+            runnerView.startGame();
+            assertEquals("running", runnerView.getPhysics().status);
+
+            // Pressing LEFT/RIGHT while running must NOT switch hero mid-run
+            runnerView.onKeyDown(KeyEvent.KEYCODE_DPAD_RIGHT, new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT));
+            assertEquals(initialHero, runnerView.getPhysics().hero);
+
+            // Key repeat DOWN must be absorbed without triggering repeat crouch sounds
+            KeyEvent repeatDown = new KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN, 2);
+            assertTrue(runnerView.onKeyDown(KeyEvent.KEYCODE_DPAD_DOWN, repeatDown));
+        } finally {
+            runnerView.release();
+        }
+    }
+
+    @Test
+    public void contextMenuClosesOnBackdropAndTrapsEdges() throws Exception {
+        Context app = RuntimeEnvironment.getApplication();
+        ThemeManager.loadAndActivate(app, ThemeManager.BUILTIN_THEME_ID);
+        AppContextMenuPanel menu = new AppContextMenuPanel(app);
+        AtomicBoolean closed = new AtomicBoolean(false);
+        menu.setListener(new AppContextMenuPanel.OnContextActionListener() {
+            @Override public void onOpenApp(AppItem appItem) {}
+            @Override public void onTogglePin(AppItem appItem) {}
+            @Override public void onOpenOrder() {}
+            @Override public void onCloseRequested() { closed.set(true); }
+        });
+        menu.bind(new AppItem("demo", "Demo", "Desc", "com.demo", null));
+
+        menu.performClick();
+        assertTrue("Clicking scrim backdrop must close context menu", closed.get());
+        assertFalse("Context menu backdrop scrim must NEVER steal TV D-pad focus", menu.isFocusable());
+
+        SideSheetContainer sheet = new SideSheetContainer(app, true, "Test", "Sheet");
+        assertFalse("SideSheetContainer scrim must NEVER steal TV D-pad focus", sheet.isFocusable());
+        assertFalse("SideSheetContainer inner sheet must NEVER steal TV D-pad focus", sheet.getChildAt(0).isFocusable());
+
+        LinearLayout actionsBox = getField(menu, "actionsBox");
+        assertEquals(4, actionsBox.getChildCount());
+        View first = actionsBox.getChildAt(0);
+        View last = actionsBox.getChildAt(3);
+        assertEquals(first.getId(), first.getNextFocusUpId());
+        assertEquals(first.getId(), first.getNextFocusLeftId());
+        assertEquals(first.getId(), first.getNextFocusRightId());
+        assertEquals(last.getId(), last.getNextFocusDownId());
+    }
+
+    @Test
+    public void settingsPanelWiresCloseButtonNavigationAndMonitorSurvivesLateActivation() throws Exception {
+        Context app = RuntimeEnvironment.getApplication();
+        ThemeManager.loadAndActivate(app, ThemeManager.BUILTIN_THEME_ID);
+        PreferencesManager prefs = new PreferencesManager(app);
+        AudioController audio = new AudioController(app, prefs);
+        try {
+            SettingsPanel settings = new SettingsPanel(app, prefs, audio);
+            SideSheetContainer sheet = getField(settings, "sheetContainer");
+            LinearLayout mainMenu = getField(settings, "mainMenu");
+            assertTrue(mainMenu.getChildCount() > 0);
+            View firstRow = mainMenu.getChildAt(0);
+            assertEquals(sheet.getCloseButton().getId(), firstRow.getNextFocusUpId());
+            assertEquals(firstRow.getId(), sheet.getCloseButton().getNextFocusDownId());
+        } finally {
+            audio.release();
+        }
+
+        LauncherResourceMonitor monitor = new LauncherResourceMonitor(new TextView(app), new Handler(Looper.getMainLooper()));
+        monitor.close();
+        monitor.setActive(true); // Must not throw RejectedExecutionException after close()
+
+        Method fmt = UpdateController.class.getDeclaredMethod("formatMiB", long.class);
+        fmt.setAccessible(true);
+        assertEquals("0.6 МіБ", fmt.invoke(null, 640_254L));
+    }
+
+    @Test
+    public void themeParserRejectsUnknownDefaultSceneIdFailFast() {
+        String badJson = "{"
+                + "\"schemaVersion\":1,"
+                + "\"meta\":{\"id\":\"badtheme\",\"name\":\"Bad\"},"
+                + "\"scenes\":[{\"id\":\"s1\",\"title\":\"S1\",\"image\":\"scenes/s1.webp\",\"thumb\":\"scenes/t1.webp\"}],"
+                + "\"techniques\":[{\"id\":\"t1\",\"name\":\"T1\",\"description\":\"D\",\"accentHex\":\"#ffffff\"}],"
+                + "\"defaults\":{\"sceneId\":\"missing_scene\",\"techniqueId\":\"t1\"}"
+                + "}";
+        try {
+            ThemeParser.parse(new ByteArrayInputStream(badJson.getBytes(StandardCharsets.UTF_8)));
+            fail("Expected IOException for unknown default sceneId");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("missing_scene"));
+        } catch (Exception e) {
+            fail("Unexpected exception type: " + e);
+        }
+    }
+
+    @Test
+    public void ambientModeBackKeyHidesOverlayAndVolumeKeysDoNotDismissAmbient() throws Exception {
+        ShadowChoreographer.setPaused(true);
+        Context app = RuntimeEnvironment.getApplication();
+        ThemeManager.loadAndActivate(app, ThemeManager.BUILTIN_THEME_ID);
+        ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup().visible();
+        try {
+            MainActivity activity = controller.get();
+            Method enterAmbient = MainActivity.class.getDeclaredMethod("enterAmbientMode");
+            enterAmbient.setAccessible(true);
+            enterAmbient.invoke(activity);
+
+            AmbientOverlay ambient = getField(activity, "ambientOverlay");
+            View homeShell = getField(activity, "homeShell");
+            assertEquals(View.VISIBLE, ambient.getVisibility());
+            assertEquals(View.INVISIBLE, homeShell.getVisibility());
+
+            // Volume keys must NOT dismiss Ambient mode
+            assertFalse(ambient.onKeyDown(KeyEvent.KEYCODE_VOLUME_UP,
+                    new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_VOLUME_UP)));
+            assertEquals(View.VISIBLE, ambient.getVisibility());
+
+            // Pressing BACK must hide AmbientOverlay AND restore homeShell (never duplicate clocks!)
+            activity.onBackPressed();
+            assertEquals("BACK must hide AmbientOverlay", View.GONE, ambient.getVisibility());
+            assertEquals(View.VISIBLE, homeShell.getVisibility());
+        } finally {
+            controller.pause().stop().destroy();
+        }
+    }
+
+    @Test
+    public void settingsSubpagesWireNestedControlsAndOrderUnpinPreservesFocus() throws Exception {
+        ShadowChoreographer.setPaused(true);
+        Context app = RuntimeEnvironment.getApplication();
+        ThemeManager.loadAndActivate(app, ThemeManager.BUILTIN_THEME_ID);
+        PreferencesManager prefs = new PreferencesManager(app);
+        AudioController audio = new AudioController(app, prefs);
+        try {
+            SettingsPanel settings = new SettingsPanel(app, prefs, audio);
+            SideSheetContainer sheet = getField(settings, "sheetContainer");
+            LinearLayout mainMenu = getField(settings, "mainMenu");
+            // Open a subpage containing OktiSwitch / OktiSeekBar nested inside non-focusable rows
+            boolean checkedSubpage = false;
+            for (int i = 0; i < mainMenu.getChildCount(); i++) {
+                View row = mainMenu.getChildAt(i);
+                if (row.isFocusable() && row.isClickable()) {
+                    row.performClick();
+                    LinearLayout activePage = getField(settings, "activePage");
+                    if (activePage != mainMenu) {
+                        assertNotEquals("Close button must wire DOWN to first nested focusable on subpage",
+                                sheet.getCloseButton().getId(), sheet.getCloseButton().getNextFocusDownId());
+                        checkedSubpage = true;
+                        break;
+                    }
+                }
+            }
+            assertTrue("Expected at least one settings subpage to open", checkedSubpage);
+        } finally {
+            audio.release();
+        }
+
+        ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup().visible();
+        try {
+            MainActivity activity = controller.get();
+            View root = activity.findViewById(android.R.id.content);
+            flushExec(getField(activity, "appManager"), "executor");
+            Method openOrder = MainActivity.class.getDeclaredMethod("openOrderPanel");
+            openOrder.setAccessible(true);
+            openOrder.invoke(activity);
+            OrderPanel orderPanel = getField(activity, "orderPanel");
+            root.measure(View.MeasureSpec.makeMeasureSpec(1280, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY));
+            root.layout(0, 0, 1280, 720);
+            LinearLayout listHost = getField(orderPanel, "listHost");
+            int beforeCount = listHost.getChildCount();
+            assertTrue(beforeCount >= 2);
+            LinearLayout firstRow = (LinearLayout) listHost.getChildAt(0);
+            View delBtn = firstRow.getChildAt(3);
+            delBtn.performClick();
+            assertEquals(beforeCount - 1, listHost.getChildCount());
+            assertNotNull("OrderPanel must keep focus on neighbor after unpinning an item", orderPanel.findFocus());
+        } finally {
+            controller.pause().stop().destroy();
+        }
+    }
+
+    @Test
+    public void runnerPersistsBestScoreOnEarlyExitAndEmptyPickerGridTrapsCloseButton() {
+        Context app = RuntimeEnvironment.getApplication();
+        ThemeManager.loadAndActivate(app, ThemeManager.BUILTIN_THEME_ID);
+        PreferencesManager prefs = new PreferencesManager(app);
+        RunnerConfig cfg = RunnerConfig.defaultBuiltin();
+        ThemeRunnerView runnerView = new ThemeRunnerView(app, prefs, cfg);
+        try {
+            runnerView.startGame();
+            runnerView.getPhysics().distance = 2500.0;
+            String heroBefore = runnerView.getPhysics().hero;
+            // Touch/direct selectHero must also be blocked while running
+            if (cfg.heroes.size() > 1) {
+                String other = cfg.heroes.get(0).id.equals(heroBefore) ? cfg.heroes.get(1).id : cfg.heroes.get(0).id;
+                runnerView.selectHero(other);
+                assertEquals("selectHero must not switch hero mid-run", heroBefore, runnerView.getPhysics().hero);
+            }
+            int expectedScore = runnerView.getPhysics().getScore();
+            assertTrue(expectedScore > 0);
+            runnerView.onPauseLifecycle();
+            assertTrue("Best score must persist when pausing/exiting mid-run",
+                    prefs.getRunnerBest(heroBefore) >= expectedScore);
+        } finally {
+            runnerView.release();
+        }
+
+        View closeBtn = new View(app);
+        closeBtn.setId(View.generateViewId());
+        closeBtn.setNextFocusDownId(999999);
+        PickerGrid.wireGridFocus(new View[0][0], closeBtn);
+        assertEquals("Empty PickerGrid must reset closeButton DOWN onto itself",
+                closeBtn.getId(), closeBtn.getNextFocusDownId());
+    }
+
+    @Test
+    public void effectShortcutNavigatesDownToRightDockAndInventoryReloadKeepsLibraryFocus() throws Exception {
+        ShadowChoreographer.setPaused(true);
+        Context app = RuntimeEnvironment.getApplication();
+        ThemeManager.loadAndActivate(app, ThemeManager.BUILTIN_THEME_ID);
+        ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup().visible();
+        try {
+            MainActivity activity = controller.get();
+            View root = activity.findViewById(android.R.id.content);
+            flushExec(getField(activity, "appManager"), "executor");
+            flushExec(getField(activity, "dockView"), "iconExecutor");
+
+            DockView dock = getField(activity, "dockView");
+            EffectShortcutButton effectBtn = getField(activity, "effectShortcutButton");
+            View archiveCard = dock.getArchiveCard();
+            assertNotNull(archiveCard);
+            assertEquals("Effect shortcut DOWN must land on right side of dock (archiveCard)",
+                    archiveCard.getId(), effectBtn.getNextFocusDownId());
+
+            Method openLib = MainActivity.class.getDeclaredMethod("openLibraryPanel");
+            openLib.setAccessible(true);
+            openLib.invoke(activity);
+            LibraryPanel lib = getField(activity, "libraryPanel");
+            root.measure(View.MeasureSpec.makeMeasureSpec(1280, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY));
+            root.layout(0, 0, 1280, 720);
+            lib.focusInitial();
+            assertNotNull(lib.findFocus());
+
+            // Background inventory reload while LibraryPanel is open must preserve focus inside LibraryPanel
+            Method onReady = MainActivity.class.getDeclaredMethod("onAppsInventoryReady");
+            onReady.setAccessible(true);
+            onReady.invoke(activity);
+            assertNotNull("LibraryPanel must keep focus after background app inventory reload", lib.findFocus());
+        } finally {
+            controller.pause().stop().destroy();
+        }
+    }
+
+    @Test
+    public void runnerConfigClampsInvalidDimensionsAndTinyStageDrawsSafely() throws Exception {
+        org.json.JSONObject badRunner = new org.json.JSONObject("{"
+                + "\"heroes\":[{\"id\":\"h1\",\"name\":\"H1\",\"width\":0,\"height\":-5,\"cadence\":0,\"drawW\":-10,\"drawH\":0}],"
+                + "\"obstacles\":{\"low\":{\"width\":0,\"height\":-10,\"padPx\":-3}}"
+                + "}");
+        RunnerConfig parsed = RunnerConfig.parse(badRunner);
+        assertTrue(parsed.heroes.get(0).width >= 12.0);
+        assertTrue(parsed.heroes.get(0).height >= 12.0);
+        assertTrue(parsed.heroes.get(0).cadence >= 0.5);
+        assertTrue(parsed.heroes.get(0).drawW >= 16f);
+        assertTrue(parsed.lowObstacle.width >= 12.0);
+        assertTrue(parsed.lowObstacle.height >= 12.0);
+        assertTrue(parsed.lowObstacle.padPx >= 0f);
+
+        Context app = RuntimeEnvironment.getApplication();
+        ThemeManager.loadAndActivate(app, ThemeManager.BUILTIN_THEME_ID);
+        ThemeRunnerView rv = new ThemeRunnerView(app, new PreferencesManager(app), parsed);
+        try {
+            rv.measure(View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(40, View.MeasureSpec.EXACTLY));
+            rv.layout(0, 0, 100, 40);
+            android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(100, 40, android.graphics.Bitmap.Config.ARGB_8888);
+            try {
+                rv.draw(new android.graphics.Canvas(bmp));
+            } finally {
+                bmp.recycle();
+            }
+        } finally {
+            rv.release();
+        }
+    }
+
+    @Test
+    public void runnerEnvironmentRendersAllFourWorldsWithoutCanvasLeaks() throws Exception {
+        RunnerConfig cfg = RunnerConfig.defaultBuiltin();
+        String[] worlds = {"naruto", "ghibli", "hogwarts", "builtin"};
+        android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(1280, 540, android.graphics.Bitmap.Config.ARGB_8888);
+        try {
+            android.graphics.Canvas canvas = new android.graphics.Canvas(bmp);
+            for (String w : worlds) {
+                Class<?> envCls = Class.forName("ua.oktirus.tv.okti.game.RunnerEnvironmentRenderer");
+                java.lang.reflect.Constructor<?> ctor = envCls.getDeclaredConstructor(String.class, RunnerConfig.class);
+                ctor.setAccessible(true);
+                Object env = ctor.newInstance(w, cfg);
+
+                RunnerPhysics p = new RunnerPhysics(cfg, cfg.heroes.get(0).id, () -> 0.25);
+                p.start();
+                p.jump();
+                p.step(0.18);
+                p.crouch();
+                for (int i = 0; i < 10; i++) p.step(0.05);
+                p.crouch();
+                p.distance = 1200.0;
+                p.spawn();
+                p.speed = 620.0;
+
+                Method update = envCls.getDeclaredMethod("update", double.class, RunnerPhysics.class);
+                Method drawBg = envCls.getDeclaredMethod("drawBackdropAndAtmosphere",
+                        android.graphics.Canvas.class, android.graphics.Bitmap.class, RunnerPhysics.class, double.class);
+                Method drawGnd = envCls.getDeclaredMethod("drawGround",
+                        android.graphics.Canvas.class, android.graphics.Bitmap.class, RunnerPhysics.class, double.class);
+                Method drawShd = envCls.getDeclaredMethod("drawObstacleShadow",
+                        android.graphics.Canvas.class, RunnerPhysics.Obstacle.class);
+                Method drawObs = envCls.getDeclaredMethod("drawEnhancedFallbackObstacle",
+                        android.graphics.Canvas.class, RunnerPhysics.Obstacle.class, RunnerConfig.ObstacleDef.class, double.class);
+                Method drawFg = envCls.getDeclaredMethod("drawForegroundAndEffects",
+                        android.graphics.Canvas.class, RunnerPhysics.class, double.class);
+                Method rel = envCls.getDeclaredMethod("release");
+                update.setAccessible(true);
+                drawBg.setAccessible(true);
+                drawGnd.setAccessible(true);
+                drawShd.setAccessible(true);
+                drawObs.setAccessible(true);
+                drawFg.setAccessible(true);
+                rel.setAccessible(true);
+
+                try {
+                    int beforeSave = canvas.getSaveCount();
+                    update.invoke(env, 0.032, p);
+                    drawBg.invoke(env, canvas, null, p, 3.5);
+                    drawGnd.invoke(env, canvas, null, p, 3.5);
+                    for (RunnerPhysics.Obstacle o : p.obstacles) {
+                        drawShd.invoke(env, canvas, o);
+                        drawObs.invoke(env, canvas, o, cfg.obstacleForSlot(o.slot), 3.5);
+                    }
+                    drawFg.invoke(env, canvas, p, 3.5);
+                    assertEquals("Canvas save/restore mismatch in runner world " + w, beforeSave, canvas.getSaveCount());
+                } finally {
+                    rel.invoke(env);
+                }
+            }
+        } finally {
+            bmp.recycle();
+        }
+    }
+
+    @Test
+    public void goldenSnitchFlightTrailAndHoverMicroDartsRenderCleanly() {
+        Context app = RuntimeEnvironment.getApplication();
+        ua.oktirus.tv.okti.effects.HogwartsSpellRenderer renderer =
+                new ua.oktirus.tv.okti.effects.HogwartsSpellRenderer(app);
+        ua.oktirus.tv.okti.effects.HogwartsSpellRenderer.SnitchState state =
+                new ua.oktirus.tv.okti.effects.HogwartsSpellRenderer.SnitchState();
+        android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(640, 320, android.graphics.Bitmap.Config.ARGB_8888);
+        try {
+            android.graphics.Canvas canvas = new android.graphics.Canvas(bmp);
+            // Initial hover & furtive micro-dart cycle
+            renderer.drawTechnique(canvas, "golden_snitch", 140f, 180f, 52f, 200L, 0f, false, state);
+            float hoverStartX = state.currentPos.x;
+            renderer.drawTechnique(canvas, "golden_snitch", 140f, 180f, 52f, 1580L, 0f, false, state);
+            assertNotEquals("Snitch should perform furtive hover micro-darts", hoverStartX, state.currentPos.x, 1.5f);
+
+            // Trigger Quidditch S-curve zip to another dock card
+            renderer.hopSnitchTo(state, 460f, 180f, 52f, 1600L);
+            assertTrue(state.isJumping);
+            for (long ms = 1620L; ms <= 2050L; ms += 24L) {
+                renderer.drawTechnique(canvas, "golden_snitch", 460f, 180f, 52f, ms, 0f, false, state);
+            }
+            assertFalse("Snitch zip must finish cleanly within duration", state.isJumping);
+            assertTrue("Snitch zip must populate film-wake trail buffer", state.trailCount >= 2);
+        } finally {
+            bmp.recycle();
+            renderer.release();
+        }
+    }
+}

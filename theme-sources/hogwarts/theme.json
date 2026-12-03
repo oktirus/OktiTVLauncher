@@ -1,0 +1,482 @@
+{
+  "schemaVersion": 1,
+  "meta": {
+    "id": "hogwarts",
+    "version": 1,
+    "minCoreVersion": 1,
+    "name": "Гоґвортс · Кінохроніки",
+    "subtitle": "35mm кінематографія · 8 сцен замку, 6 заклять і політ над замком",
+    "effectDriver": "hogwarts",
+    "glyphStyle": "hogwarts",
+    "brandLogoAsset": ""
+  },
+  "palette": {
+    "bg": "#081018",
+    "ink": "#0c1722",
+    "paper": "#e6eff7",
+    "accent": "#e6b655",
+    "accentSecondary": "#6bc5ff",
+    "gold": "#f3d68b",
+    "muted": "#8ea5ba",
+    "mutedLight": "#c2d4e4",
+    "panelStart": "#111e2b",
+    "panelEnd": "#081018",
+    "cardBg": "#0f1b27",
+    "cardActive": "#1a2d40",
+    "cardBorder": "#e6b655",
+    "buttonBg": "#122130",
+    "buttonFocus": "#1e354a",
+    "translucentBg": "#8c081018",
+    "scrimLeft": [
+      "#be071018",
+      "#62071018",
+      "#00071018"
+    ],
+    "scrimBottom": [
+      "#e8071018",
+      "#92071018",
+      "#00071018"
+    ]
+  },
+  "typography": {
+    "uiRegular": "fonts/Montserrat.ttf",
+    "uiBold": "fonts/Montserrat.ttf",
+    "displayRegular": "fonts/Philosopher-Regular.ttf",
+    "displayBold": "fonts/Philosopher-Bold.ttf",
+    "displayItalicBold": "fonts/Philosopher-BoldItalic.ttf"
+  },
+  "strings": {
+    "appTitle": "Гоґвортс",
+    "libraryTitle": "Архів замку",
+    "librarySubtitle": "Усі застосунки телевізора",
+    "scenesTitle": "Кінохроніки",
+    "scenesSubtitle": "8 кінематографічних сцен Гоґвортсу",
+    "effectsTitle": "Закляття",
+    "effectsSubtitle": "6 чарівних ефектів навігації",
+    "settingsTitle": "Налаштування",
+    "orderTitle": "Порядок обраного",
+    "gameTitle": "Політ над замком",
+    "archiveLabel": "Бібліотека",
+    "storePromoHint": "",
+    "brandSubtitle": "КІНОХРОНІКИ",
+    "dockTitle": "Улюблені застосунки",
+    "archiveSubtitle": "Усі застосунки",
+    "footerSignature": "Гоґвортс · Кінохроніки"
+  },
+  "defaults": {
+    "sceneId": "hogwarts_lake",
+    "techniqueId": "golden_snitch",
+    "musicId": "castle_twilight",
+    "highlightSoundId": "lumos_chime",
+    "runnerHeroId": "harry"
+  },
+  "scenes": [
+    {
+      "id": "hogwarts_lake",
+      "title": "Прибуття до Гоґвортсу",
+      "subtitle": "Чорне озеро в сутінках",
+      "badge": "Човни першокурсників і вежі замку",
+      "accentHex": "#e6b84c",
+      "darkText": false,
+      "heroTitle": "Світло<br><em>у темряві.</em>",
+      "heroDesc": "Човни першокурсників пливуть до освітлених свічками веж замку.",
+      "image": "scenes/scene-hogwarts_lake.jpg",
+      "thumb": "scenes/thumb-hogwarts_lake.webp",
+      "particles": "candle",
+      "palette": [
+        "#f3d895",
+        "#e6b84c"
+      ]
+    },
+    {
+      "id": "great_hall",
+      "title": "Велика зала свічок",
+      "subtitle": "Зоряна стеля Гоґвортсу",
+      "badge": "Ширяючі свічки над столами",
+      "accentHex": "#f0c869",
+      "darkText": false,
+      "heroTitle": "Дім<br><em>чарівників.</em>",
+      "heroDesc": "Сотні свічок пливуть під зачарованим нічним небом Великої зали.",
+      "image": "scenes/scene-great_hall.jpg",
+      "thumb": "scenes/thumb-great_hall.webp",
+      "particles": "candle",
+      "palette": [
+        "#ffe59b",
+        "#e8a84a"
+      ]
+    },
+    {
+      "id": "diagon_alley",
+      "title": "Алея Діаґон",
+      "subtitle": "Крамниці за цегляною стіною",
+      "badge": "Мітли, котли й старі вітрини",
+      "accentHex": "#d98c4a",
+      "darkText": false,
+      "heroTitle": "Початок<br><em>пригоди.</em>",
+      "heroDesc": "Криві вітрини алеї мерехтять теплим світлом старовинних ліхтарів.",
+      "image": "scenes/scene-diagon_alley.jpg",
+      "thumb": "scenes/thumb-diagon_alley.webp",
+      "particles": "pages",
+      "palette": [
+        "#f2c879",
+        "#d98c4a"
+      ]
+    },
+    {
+      "id": "hogwarts_express",
+      "title": "Гоґвортський експрес",
+      "subtitle": "Платформа 9¾ і шотландський віадук",
+      "badge": "Червоний паровоз серед пагорбів",
+      "accentHex": "#c85b4c",
+      "darkText": false,
+      "heroTitle": "Дорога<br><em>до замку.</em>",
+      "heroDesc": "Пара червоного експреса тане в ранковому тумані над долинами.",
+      "image": "scenes/scene-hogwarts_express.jpg",
+      "thumb": "scenes/thumb-hogwarts_express.webp",
+      "particles": "mist",
+      "palette": [
+        "#e8dcc4",
+        "#c5c9d8"
+      ]
+    },
+    {
+      "id": "library_candles",
+      "title": "Заборонена секція",
+      "subtitle": "Тиша давніх фоліантів",
+      "badge": "Високі полиці й світло ліхтаря",
+      "accentHex": "#d7b46a",
+      "darkText": true,
+      "heroTitle": "Таємниці<br><em>сторінок.</em>",
+      "heroDesc": "Між пожовклими сторінками давніх книжок дрімають забуті закляття.",
+      "image": "scenes/scene-library_candles.jpg",
+      "thumb": "scenes/thumb-library_candles.webp",
+      "particles": "pages",
+      "palette": [
+        "#f2dfb6",
+        "#c79d52"
+      ]
+    },
+    {
+      "id": "burrow_garden",
+      "title": "Барліг у сутінках",
+      "subtitle": "Затишний дім Візлів",
+      "badge": "Туманні луки, теплі вікна й дим з комина",
+      "accentHex": "#9ac47a",
+      "darkText": true,
+      "heroTitle": "Тепло<br><em>родини.</em>",
+      "heroDesc": "Кривобока вежа Барлогу світиться теплими вікнами серед вечірнього туману.",
+      "image": "scenes/scene-burrow_garden.jpg",
+      "thumb": "scenes/thumb-burrow_garden.webp",
+      "particles": "owl_feather",
+      "palette": [
+        "#f6ecd4",
+        "#c5d99e"
+      ]
+    },
+    {
+      "id": "quidditch_twilight",
+      "title": "Поле для квідичу",
+      "subtitle": "Вежі трибун у сутінках",
+      "badge": "Прапори факультетів і золотий снич",
+      "accentHex": "#df7f54",
+      "darkText": true,
+      "heroTitle": "Сміливість<br><em>польоту.</em>",
+      "heroDesc": "Над вежами трибун вітер кружляє прапорами в очікуванні свистка.",
+      "image": "scenes/scene-quidditch_twilight.jpg",
+      "thumb": "scenes/thumb-quidditch_twilight.webp",
+      "particles": "owl_feather",
+      "palette": [
+        "#f5d17a",
+        "#d67e55"
+      ]
+    },
+    {
+      "id": "hogsmeade_winter",
+      "title": "Засніжений Гоґсмід",
+      "subtitle": "Зимовий вечір біля «Трьох мітел»",
+      "badge": "Сніг на дахах і теплі вікна",
+      "accentHex": "#b9d4e8",
+      "darkText": true,
+      "heroTitle": "Зимове<br><em>диво.</em>",
+      "heroDesc": "М’який сніг огортає дахи Гоґсміда, а з вікон ллється тепло вершкового пива.",
+      "image": "scenes/scene-hogsmeade_winter.jpg",
+      "thumb": "scenes/thumb-hogsmeade_winter.webp",
+      "particles": "snow",
+      "palette": [
+        "#eef6fc",
+        "#b9d4e8"
+      ]
+    }
+  ],
+  "quotes": {
+    "hogwarts_lake": {
+      "id": "dumbledore",
+      "author": "Албус Дамблдор",
+      "text": "Щастя можна знайти навіть у найтемніші часи, якщо не забувати звертатися до світла."
+    },
+    "great_hall": {
+      "id": "harry",
+      "author": "Гаррі Поттер",
+      "text": "Гоґвортс — це мій справжній дім."
+    },
+    "diagon_alley": {
+      "id": "hagrid",
+      "author": "Рубеус Геґрід",
+      "text": "Ти — чарівник, Гаррі. І попереду на тебе чекає цілий світ див."
+    },
+    "hogwarts_express": {
+      "id": "hermione",
+      "author": "Герміона Ґрейнджер",
+      "text": "Книжки й розум — це важливо, але є речі значно важливіші: дружба і відвага."
+    },
+    "library_candles": {
+      "id": "dumbledore",
+      "author": "Албус Дамблдор",
+      "text": "Слова — це наше найневичерпніше джерело магії."
+    },
+    "burrow_garden": {
+      "id": "molly",
+      "author": "Молі Візлі",
+      "text": "Дім — там, де тебе завжди чекає тепла вечеря і рідні серця."
+    },
+    "quidditch_twilight": {
+      "id": "sirius",
+      "author": "Сіріус Блек",
+      "text": "Ті, хто любить нас, ніколи нас не покидають — їх завжди можна знайти у власному серці."
+    },
+    "hogsmeade_winter": {
+      "id": "luna",
+      "author": "Луна Лавґуд",
+      "text": "Речі, які ми втрачаємо, завжди знаходять спосіб повернутися до нас."
+    }
+  },
+  "techniques": [
+    {
+      "id": "golden_snitch",
+      "name": "Золотий снич",
+      "subtitle": "Квідич · крилатий супутник",
+      "accentHex": "#f2c85b",
+      "mode": "golden_snitch",
+      "description": "Крилата золота кулька перелітає між іконками, залишаючи легкий зоряний слід."
+    },
+    {
+      "id": "patronus",
+      "name": "Експекто Патронум",
+      "subtitle": "Сріблястий щит світла",
+      "accentHex": "#9cd8ff",
+      "mode": "patronus",
+      "description": "Сріблясто-блакитне сяйво й захисні хвилі Патронуса навколо картки."
+    },
+    {
+      "id": "lumos",
+      "name": "Люмос Максима",
+      "subtitle": "Кіноспалах чарівної палички",
+      "accentHex": "#6bc5ff",
+      "mode": "lumos",
+      "description": "Крижано-блакитне анаморфотне сяйво чарівної палички та яскраві промені."
+    },
+    {
+      "id": "phoenix_flame",
+      "name": "Полум’я Фенікса",
+      "subtitle": "Фоукс · пісня відродження",
+      "accentHex": "#f07855",
+      "mode": "phoenix_flame",
+      "description": "Рубіново-золотий вінок полум’я та жаркі іскри фенікса."
+    },
+    {
+      "id": "time_turner",
+      "name": "Часоворот",
+      "subtitle": "Золоті кільця часу",
+      "accentHex": "#e6bc66",
+      "mode": "time_turner",
+      "description": "Обертові гравіровані кільця астролябії та піщинки часу."
+    },
+    {
+      "id": "owl_post",
+      "name": "Совина пошта",
+      "subtitle": "Гедвіґа · вісниця Гоґвортсу",
+      "accentHex": "#ede6d6",
+      "mode": "owl_post",
+      "description": "Біле совине пір’я й золоті відблиски поштових печаток."
+    }
+  ],
+  "musicTracks": [
+    {
+      "id": "castle_twilight",
+      "title": "Сутінки над Чорним озером",
+      "asset": "audio/music-castle_twilight.ogg"
+    },
+    {
+      "id": "great_hall_candles",
+      "title": "Свічки Великої зали",
+      "asset": "audio/music-great_hall_candles.ogg"
+    },
+    {
+      "id": "hogsmeade_snow",
+      "title": "Зимовий вечір у Гоґсміді",
+      "asset": "audio/music-hogsmeade_snow.ogg"
+    }
+  ],
+  "highlightSounds": [
+    {
+      "id": "lumos_chime",
+      "title": "Дзвін Люмоса",
+      "asset": "audio/hp-lumos-focus.wav"
+    },
+    {
+      "id": "snitch_flutter",
+      "title": "Помах снича",
+      "asset": "audio/hp-golden_snitch-focus.wav"
+    },
+    {
+      "id": "patronus_shimmer",
+      "title": "Подих Патронуса",
+      "asset": "audio/hp-patronus-focus.wav"
+    },
+    {
+      "id": "page_turn",
+      "title": "Шелест пергаменту",
+      "asset": "audio/hp-owl_post-focus.wav"
+    },
+    {
+      "id": "time_tick",
+      "title": "Цокіт Часовороту",
+      "asset": "audio/hp-time_turner-focus.wav"
+    },
+    {
+      "id": "phoenix_ember",
+      "title": "Іскра Фенікса",
+      "asset": "audio/hp-phoenix_flame-focus.wav"
+    }
+  ],
+  "audio": {
+    "uiConfirm": "audio/hp-ui-chime.wav",
+    "uiFocusFallback": "audio/hp-lumos-focus.wav"
+  },
+  "runner": {
+    "title": "Політ над замком",
+    "readyTitle": "Нічний політ.",
+    "readyDesc": "Оминай котли й вежі Гоґвортсу.\nПригинайся під летючим бладжером.",
+    "readyCta": "OK · Злетіти",
+    "pauseTitle": "Пауза польоту.",
+    "overTitle": "Політ завершено.",
+    "footerHint": "↑ / OK — зліт  •  ↓ — нахил  •  ←/→ — герой  •  Back — вихід",
+    "backdropAsset": "game/hogwarts-skyline.webp",
+    "backdropScrollFactor": 0.35,
+    "groundAsset": "",
+    "stageBgColor": "#081018",
+    "roadColor": "#0c1722",
+    "roadTrimColor": "#e6b655",
+    "roadDashColor": "#1e354a",
+    "dustColor": "#6bc5ff",
+    "heroes": [
+      {
+        "id": "harry",
+        "name": "Гаррі на мітлі",
+        "shortName": "Гаррі",
+        "motto": "Ловець Гріфіндору летить крізь ніч.",
+        "width": 62.0,
+        "height": 74.0,
+        "cadence": 9.2,
+        "hopStyle": "sine",
+        "hopAmplitude": 5.0,
+        "shadowWidth": 38.0,
+        "spriteFormat": "strip_5x1",
+        "motionAsset": "game/game-harry-motion.webp",
+        "slideAsset": "game/game-harry-slide.webp",
+        "drawW": 122.0,
+        "drawH": 112.0,
+        "slideDrawW": 126.0,
+        "slideDrawH": 68.0,
+        "baselineRatio": 0.94,
+        "primaryColor": "#a83232",
+        "accentColor": "#e6b655"
+      },
+      {
+        "id": "hedwig",
+        "name": "Гедвіґа",
+        "shortName": "Гедвіґа",
+        "motto": "Біла сова несе лист із Гоґвортсу.",
+        "width": 60.0,
+        "height": 68.0,
+        "cadence": 8.8,
+        "hopStyle": "sine",
+        "hopAmplitude": 6.5,
+        "shadowWidth": 36.0,
+        "spriteFormat": "strip_5x1",
+        "motionAsset": "game/game-hedwig-motion.webp",
+        "slideAsset": "game/game-hedwig-slide.webp",
+        "drawW": 122.0,
+        "drawH": 112.0,
+        "slideDrawW": 126.0,
+        "slideDrawH": 68.0,
+        "baselineRatio": 0.94,
+        "primaryColor": "#e6eff7",
+        "accentColor": "#f3d68b"
+      },
+      {
+        "id": "snitch",
+        "name": "Золотий снич",
+        "shortName": "Снич",
+        "motto": "Невловимий помах золотих крил.",
+        "width": 54.0,
+        "height": 68.0,
+        "cadence": 10.5,
+        "hopStyle": "sine",
+        "hopAmplitude": 7.5,
+        "shadowWidth": 32.0,
+        "spriteFormat": "pair_2",
+        "idleAsset": "effects/effect-golden_snitch-idle.webp",
+        "jumpAsset": "effects/effect-golden_snitch-jump.webp",
+        "drawW": 90.0,
+        "drawH": 90.0,
+        "slideDrawW": 80.0,
+        "slideDrawH": 70.0,
+        "baselineRatio": 0.94,
+        "primaryColor": "#e6b655",
+        "accentColor": "#fff3c4"
+      }
+    ],
+    "obstacles": {
+      "low": {
+        "kind": "cauldron",
+        "width": 62.0,
+        "height": 50.0,
+        "frames": [
+          "game/obstacle-cauldron.webp"
+        ],
+        "spinDegPerSec": 0.0,
+        "padPx": 10.0,
+        "fallbackShape": "log",
+        "primaryColor": "#241f2a",
+        "secondaryColor": "#58a878"
+      },
+      "tall": {
+        "kind": "tower",
+        "width": 44.0,
+        "height": 74.0,
+        "frames": [
+          "game/obstacle-tower.webp"
+        ],
+        "spinDegPerSec": 0.0,
+        "padPx": 10.0,
+        "fallbackShape": "stake",
+        "primaryColor": "#3b2c3d",
+        "secondaryColor": "#e6b84c"
+      },
+      "aerial": {
+        "kind": "bludger",
+        "width": 42.0,
+        "height": 36.0,
+        "frames": [
+          "game/obstacle-bludger.webp"
+        ],
+        "spinDegPerSec": -320.0,
+        "padPx": 8.0,
+        "fallbackShape": "shuriken",
+        "primaryColor": "#3a2730",
+        "secondaryColor": "#b83b3b"
+      }
+    }
+  }
+}

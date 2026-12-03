@@ -1,0 +1,706 @@
+{
+  "schemaVersion": 1,
+  "meta": {
+    "id": "naruto",
+    "version": 1,
+    "minCoreVersion": 1,
+    "name": "Наруто · Коноха",
+    "subtitle": "Селище Схованого Листа · 10 технік чакри та біг лісом",
+    "effectDriver": "naruto",
+    "glyphStyle": "naruto",
+    "brandLogoAsset": "branding/naruto-logo.webp"
+  },
+  "palette": {
+    "bg": "#071c27",
+    "ink": "#102b38",
+    "paper": "#f5e3b6",
+    "accent": "#ed943f",
+    "accentSecondary": "#f2c576",
+    "gold": "#f2c576",
+    "muted": "#92aaa4",
+    "mutedLight": "#d3d3bc",
+    "panelStart": "#173b47",
+    "panelEnd": "#0d2936",
+    "cardBg": "#102b38",
+    "cardActive": "#2e2618",
+    "cardBorder": "#f2c576",
+    "buttonBg": "#122b36",
+    "buttonFocus": "#234a59",
+    "translucentBg": "#77071c27",
+    "scrimLeft": [
+      "#c9071c27",
+      "#77071c27",
+      "#00071c27"
+    ],
+    "scrimBottom": [
+      "#f0071c27",
+      "#cc071c27",
+      "#00071c27"
+    ]
+  },
+  "typography": {
+    "uiRegular": "fonts/NunitoSans.ttf",
+    "uiBold": "fonts/NunitoSans.ttf",
+    "displayRegular": "fonts/Caveat.ttf",
+    "displayBold": "fonts/Caveat.ttf",
+    "displayItalicBold": "fonts/Caveat.ttf"
+  },
+  "strings": {
+    "appTitle": "Коноха",
+    "libraryTitle": "Архів застосунків",
+    "librarySubtitle": "Усі застосунки телевізора",
+    "scenesTitle": "Сцени Конохи",
+    "scenesSubtitle": "Обери атмосферу селища",
+    "effectsTitle": "Техніки чакри",
+    "effectsSubtitle": "10 технік навігації",
+    "settingsTitle": "Налаштування",
+    "orderTitle": "Порядок обраного",
+    "gameTitle": "Ліс Конохи",
+    "archiveLabel": "Весь архів",
+    "storePromoHint": "",
+    "brandSubtitle": "",
+    "dockTitle": "Сувої розваг",
+    "archiveSubtitle": "Усі застосунки",
+    "footerSignature": "Коноха · Воля вогню"
+  },
+  "defaults": {
+    "sceneId": "dusk",
+    "techniqueId": "gamabunta",
+    "musicId": "konoha",
+    "highlightSoundId": "sharingan",
+    "runnerHeroId": "naruto"
+  },
+  "scenes": [
+    {
+      "id": "dusk",
+      "title": "Вечірній міст",
+      "subtitle": "Там, де чекають",
+      "badge": "Тепло над каналом",
+      "accentHex": "#ed943f",
+      "darkText": false,
+      "heroTitle": "Воля<br><em>вогню.</em>",
+      "heroDesc": "Після довгого дня шлях веде додому.<br>У тихому селі теж живе воля вогню.",
+      "image": "scenes/scene-dusk.jpg",
+      "thumb": "scenes/thumb-dusk.webp",
+      "particles": "leaf",
+      "palette": [
+        "#e9af78",
+        "#b8b180"
+      ]
+    },
+    {
+      "id": "team7",
+      "title": "Команда №7",
+      "subtitle": "Перше спільне фото",
+      "badge": "Наруто, Сакура, Саске й Какаші",
+      "accentHex": "#b5cc99",
+      "darkText": false,
+      "heroTitle": "Разом<br><em>сильніші.</em>",
+      "heroDesc": "Класичне спільне фото команди №7.",
+      "image": "scenes/scene-team7.jpg",
+      "thumb": "scenes/thumb-team7.webp",
+      "particles": "leaf",
+      "palette": [
+        "#b8cc8a",
+        "#91b1a0"
+      ]
+    },
+    {
+      "id": "dawn",
+      "title": "Перед тренуванням",
+      "subtitle": "Спробувати ще раз",
+      "badge": "Ранок на полі",
+      "accentHex": "#c7d99f",
+      "darkText": false,
+      "heroTitle": "Воля<br><em>вогню.</em>",
+      "heroDesc": "Нова спроба починається з рішення.<br>Попереду — ще один день тренувань.",
+      "image": "scenes/scene-dawn.jpg",
+      "thumb": "scenes/thumb-dawn.webp",
+      "particles": "leaf",
+      "palette": [
+        "#d7c59d",
+        "#a3b89a"
+      ]
+    },
+    {
+      "id": "ramen",
+      "title": "Рамен в Ічіраку",
+      "subtitle": "Смак дому",
+      "badge": "Рамен після довгого дня",
+      "accentHex": "#eda653",
+      "darkText": false,
+      "heroTitle": "Смак<br><em>дому.</em>",
+      "heroDesc": "Наруто їсть рамен біля стійки Ічіраку.",
+      "image": "scenes/scene-ramen.jpg",
+      "thumb": "scenes/thumb-ramen.webp",
+      "particles": "dust",
+      "palette": [
+        "#f0c88e",
+        "#e6b775"
+      ]
+    },
+    {
+      "id": "kakashi",
+      "title": "Какаші",
+      "subtitle": "Два дзвінки. Одна команда.",
+      "badge": "Ранок на тренувальному полі",
+      "accentHex": "#b6cfdb",
+      "darkText": true,
+      "heroTitle": "Сила<br><em>довіри.</em>",
+      "heroDesc": "Минуле навчило цінувати тих, хто поруч.<br>Майбутнє починається з довіри.",
+      "image": "scenes/scene-kakashi.jpg",
+      "thumb": "scenes/thumb-kakashi.webp",
+      "particles": "leaf",
+      "palette": [
+        "#b0c3a1",
+        "#b4c5cc"
+      ]
+    },
+    {
+      "id": "sakura",
+      "title": "Сакура",
+      "subtitle": "Лікування чакрою",
+      "badge": "Практика медичного ніндзюцу",
+      "accentHex": "#f5b5c8",
+      "darkText": true,
+      "heroTitle": "Сила<br><em>зцілення.</em>",
+      "heroDesc": "Сакура відпрацьовує медичну техніку за столом.",
+      "image": "scenes/scene-sakura.jpg",
+      "thumb": "scenes/thumb-sakura.webp",
+      "particles": "leaf",
+      "palette": [
+        "#f3bdce",
+        "#ecc3d4"
+      ]
+    },
+    {
+      "id": "sasuke",
+      "title": "Саске",
+      "subtitle": "Дорога крізь тишу",
+      "badge": "Осінній перевал",
+      "accentHex": "#b3b5e4",
+      "darkText": true,
+      "heroTitle": "Власний<br><em>шлях.</em>",
+      "heroDesc": "Відстань залишає місце для роздумів.<br>Серед багатьох доріг існує й дорога додому.",
+      "image": "scenes/scene-sasuke.jpg",
+      "thumb": "scenes/thumb-sasuke.webp",
+      "particles": "leaf",
+      "palette": [
+        "#b87860",
+        "#be967b"
+      ]
+    },
+    {
+      "id": "gaara",
+      "title": "Гаара",
+      "subtitle": "Відповідальність за Суну",
+      "badge": "Кабінет Казекаге",
+      "accentHex": "#e9bc83",
+      "darkText": true,
+      "heroTitle": "П’ятий<br><em>Казекаге.</em>",
+      "heroDesc": "Сила знаходить сенс у турботі.<br>Пісок оберігає село, що стало домом.",
+      "image": "scenes/scene-gaara.jpg",
+      "thumb": "scenes/thumb-gaara.webp",
+      "particles": "dust",
+      "palette": [
+        "#e9bc83",
+        "#bfa27a"
+      ]
+    },
+    {
+      "id": "hinata",
+      "title": "Хіната",
+      "subtitle": "Тиха рішучість",
+      "badge": "Вечір біля тренувального паркану",
+      "accentHex": "#c1a5d6",
+      "darkText": true,
+      "heroTitle": "Своя<br><em>хоробрість.</em>",
+      "heroDesc": "Хоробрість не завжди гучна.<br>Крок уперед починається зі щирого серця.",
+      "image": "scenes/scene-hinata.jpg",
+      "thumb": "scenes/thumb-hinata.webp",
+      "particles": "leaf",
+      "palette": [
+        "#c1a5d6",
+        "#9b8bb8"
+      ]
+    },
+    {
+      "id": "shikamaru",
+      "title": "Шикамару",
+      "subtitle": "Хмари над дахом",
+      "badge": "Спостереження за небом",
+      "accentHex": "#b8d0a4",
+      "darkText": true,
+      "heroTitle": "Мудрість<br><em>спокою.</em>",
+      "heroDesc": "Не обов’язково поспішати за кожною думкою.<br>Найкращі рішення приходять у тиші.",
+      "image": "scenes/scene-shikamaru.jpg",
+      "thumb": "scenes/thumb-shikamaru.webp",
+      "particles": "leaf",
+      "palette": [
+        "#b8d0a4",
+        "#8ea67a"
+      ]
+    },
+    {
+      "id": "rocklee",
+      "title": "Рок Лі",
+      "subtitle": "Ще один стрибок",
+      "badge": "Ранкове тренування зі скакалкою",
+      "accentHex": "#b8d68b",
+      "darkText": true,
+      "heroTitle": "Сила<br><em>зусиль.</em>",
+      "heroDesc": "Ритм, витривалість і щоденна праця.",
+      "image": "scenes/scene-rocklee.jpg",
+      "thumb": "scenes/thumb-rocklee.webp",
+      "particles": "dust",
+      "palette": [
+        "#d4b68b",
+        "#b6c78d"
+      ]
+    },
+    {
+      "id": "neji",
+      "title": "Неджи",
+      "subtitle": "За межами визначеної долі",
+      "badge": "Сніг і вільні птахи",
+      "accentHex": "#cbdce6",
+      "darkText": true,
+      "heroTitle": "Вільний<br><em>обирати.</em>",
+      "heroDesc": "Клітка більше не визначає шлях.<br>Попереду — небо й право обирати.",
+      "image": "scenes/scene-neji.jpg",
+      "thumb": "scenes/thumb-neji.webp",
+      "particles": "snow",
+      "palette": [
+        "#eef6fa",
+        "#bfdae4"
+      ]
+    },
+    {
+      "id": "choji",
+      "title": "Чоджі",
+      "subtitle": "Сила, якою діляться",
+      "badge": "Тепло спільного вечора",
+      "accentHex": "#edb38b",
+      "darkText": true,
+      "heroTitle": "Сила<br><em>доброти.</em>",
+      "heroDesc": "За спільним столом завжди знайдеться місце.<br>Добре серце теж уміє захищати.",
+      "image": "scenes/scene-choji.jpg",
+      "thumb": "scenes/thumb-choji.webp",
+      "particles": "ember",
+      "palette": [
+        "#f3cd83",
+        "#e4ad73"
+      ]
+    },
+    {
+      "id": "jiraiya",
+      "title": "Джирая",
+      "subtitle": "Наступна сторінка",
+      "badge": "Нотатки і три миски рамену",
+      "accentHex": "#d2b18a",
+      "darkText": true,
+      "heroTitle": "Історія<br><em>триває.</em>",
+      "heroDesc": "Кожна подорож залишає історію.<br>Найважливіші слова ще попереду.",
+      "image": "scenes/scene-jiraiya.jpg",
+      "thumb": "scenes/thumb-jiraiya.webp",
+      "particles": "leaf",
+      "palette": [
+        "#a8be9a",
+        "#cab69b"
+      ]
+    },
+    {
+      "id": "itachi",
+      "title": "Ітачі",
+      "subtitle": "Невимовлені слова",
+      "badge": "Веранда після дощу",
+      "accentHex": "#b4bcd0",
+      "darkText": true,
+      "heroTitle": "Ціна<br><em>миру.</em>",
+      "heroDesc": "Дощ стихає. Тиша залишається.<br>Деякі почуття не потребують слів.",
+      "image": "scenes/scene-itachi.jpg",
+      "thumb": "scenes/thumb-itachi.webp",
+      "particles": "rain",
+      "palette": [
+        "#a9baca",
+        "#8b9ca7"
+      ]
+    },
+    {
+      "id": "tsunade",
+      "title": "Цунаде",
+      "subtitle": "Надія повертається",
+      "badge": "Світлий ранок у лікарні",
+      "accentHex": "#b9cfa1",
+      "darkText": true,
+      "heroTitle": "Сила<br><em>надії.</em>",
+      "heroDesc": "Відвага буває лагідною.<br>Дати сили жити — теж шлях шинобі.",
+      "image": "scenes/scene-tsunade.jpg",
+      "thumb": "scenes/thumb-tsunade.webp",
+      "particles": "leaf",
+      "palette": [
+        "#b9cc9f",
+        "#d1c4a5"
+      ]
+    },
+    {
+      "id": "minato",
+      "title": "Мінато й Кушіна",
+      "subtitle": "Тихі миті разом",
+      "badge": "Разом на лісовій галявині",
+      "accentHex": "#e3d38e",
+      "darkText": true,
+      "heroTitle": "Мить<br><em>рішення.</em>",
+      "heroDesc": "Мінато та Кушіна відпочивають після тренування.",
+      "image": "scenes/scene-minato.jpg",
+      "thumb": "scenes/thumb-minato.webp",
+      "particles": "leaf",
+      "palette": [
+        "#d1cd95",
+        "#a9ba92"
+      ]
+    },
+    {
+      "id": "sai",
+      "title": "Сай",
+      "subtitle": "Малюнок здіймається в небо",
+      "badge": "Політ на чорнильному птахові",
+      "accentHex": "#b9cddd",
+      "darkText": true,
+      "heroTitle": "Мова<br><em>почуттів.</em>",
+      "heroDesc": "Сай летить над лісом на птахові, створеному чорнильною технікою.",
+      "image": "scenes/scene-sai.jpg",
+      "thumb": "scenes/thumb-sai.webp",
+      "particles": "leaf",
+      "palette": [
+        "#b1c6b8",
+        "#b4cadb"
+      ]
+    }
+  ],
+  "quotes": {
+    "dusk": {
+      "id": "naruto",
+      "author": "Наруто Узумакі",
+      "text": "Я ніколи не відступаю від свого слова. Такий мій шлях ніндзя!"
+    },
+    "team7": {
+      "id": "naruto",
+      "author": "Наруто Узумакі",
+      "text": "Я ніколи не відступаю від свого слова. Такий мій шлях ніндзя!"
+    },
+    "dawn": {
+      "id": "naruto",
+      "author": "Наруто Узумакі",
+      "text": "Я ніколи не відступаю від свого слова. Такий мій шлях ніндзя!"
+    },
+    "ramen": {
+      "id": "naruto",
+      "author": "Наруто Узумакі",
+      "text": "Я ніколи не відступаю від свого слова. Такий мій шлях ніндзя!"
+    },
+    "kakashi": {
+      "id": "kakashi",
+      "author": "Какаші Хатаке",
+      "text": "Ті, хто кидає товаришів, гірші за покидьків."
+    },
+    "sakura": {
+      "id": "sakura",
+      "author": "Сакура Харуно",
+      "text": "Тепер моя черга вийти вперед."
+    },
+    "sasuke": {
+      "id": "sasuke",
+      "author": "Саске Учіха",
+      "text": "Це не мрія. Я втілю це в реальність."
+    },
+    "gaara": {
+      "id": "gaara",
+      "author": "Гаара",
+      "text": "Я хочу захистити цього друга і цей світ!"
+    },
+    "hinata": {
+      "id": "hinata",
+      "author": "Хіната Хюґа",
+      "text": "Я ніколи не відступаю від свого слова. Такий і мій шлях ніндзя!"
+    },
+    "shikamaru": {
+      "id": "shikamaru",
+      "author": "Шикамару Нара",
+      "text": "Іноді краще просто дивитися на хмари."
+    },
+    "rocklee": {
+      "id": "rocklee",
+      "author": "Рок Лі",
+      "text": "Старанна праця перемагає природний талант!"
+    },
+    "neji": {
+      "id": "neji",
+      "author": "Неджи Хюґа",
+      "text": "Небо вільне, і птах обирає, куди йому летіти."
+    },
+    "choji": {
+      "id": "choji",
+      "author": "Чоджі Акімічі",
+      "text": "Я не просто люблю поїсти. Я захищаю своїх друзів!"
+    },
+    "jiraiya": {
+      "id": "jiraiya",
+      "author": "Джирая",
+      "text": "Справжній шинобі — це той, хто ніколи не здається."
+    },
+    "itachi": {
+      "id": "itachi",
+      "author": "Ітачі Учіха",
+      "text": "Що б ти не робив далі, знай: я завжди любитиму тебе."
+    },
+    "tsunade": {
+      "id": "tsunade",
+      "author": "Цунаде",
+      "text": "Не недооцінюй Волю вогню!"
+    },
+    "minato": {
+      "id": "minato",
+      "author": "Мінато Намікадзе",
+      "text": "Повір у нього. Він же наш син!"
+    },
+    "sai": {
+      "id": "sai",
+      "author": "Сай",
+      "text": "Ось що я хотів показати братові. Малюнок наших мрій."
+    }
+  },
+  "techniques": [
+    {
+      "id": "gamabunta",
+      "name": "Стрибок Гамабунти",
+      "subtitle": "Володар жаб",
+      "accentHex": "#e7b789",
+      "mode": "gamabunta",
+      "description": "Гамабунта стрибає вперед і здіймає пил при приземленні."
+    },
+    {
+      "id": "rasengan",
+      "name": "Расенґан",
+      "subtitle": "Наруто",
+      "accentHex": "#85e5ff",
+      "mode": "rasengan",
+      "description": "Щільні спіралі чакри й обертовий вихор."
+    },
+    {
+      "id": "rasenshuriken",
+      "name": "Расенсюрикен",
+      "subtitle": "Наруто · стихія вітру",
+      "accentHex": "#b7f1e5",
+      "mode": "rasenshuriken",
+      "description": "Чотири леза вітру навколо спірального ядра."
+    },
+    {
+      "id": "chidori",
+      "name": "Чідорі",
+      "subtitle": "Саске / Какаші",
+      "accentHex": "#b8dfff",
+      "mode": "chidori",
+      "description": "Рвані розгалуження блискавки навколо іконки."
+    },
+    {
+      "id": "sharingan",
+      "name": "Шарінґан",
+      "subtitle": "Клан Учіха",
+      "accentHex": "#ff6265",
+      "mode": "sharingan",
+      "description": "Три томое на червоній райдужці."
+    },
+    {
+      "id": "kurama",
+      "name": "Чакра Курами",
+      "subtitle": "Наруто",
+      "accentHex": "#ff9a46",
+      "mode": "kurama",
+      "description": "Дев’ять живих хвостів і теплий покрив чакри."
+    },
+    {
+      "id": "summoning",
+      "name": "Виклик жаби",
+      "subtitle": "Джирая / Наруто",
+      "accentHex": "#d7c08b",
+      "mode": "summoning",
+      "description": "Печатка призову, дим і маленька жаба."
+    },
+    {
+      "id": "hiraishin",
+      "name": "Хірайшин",
+      "subtitle": "Мінато · Четвертий хокаге",
+      "accentHex": "#ffe59b",
+      "mode": "hiraishin",
+      "description": "Трипроменевий кунай і золотий слід телепорту."
+    },
+    {
+      "id": "fireball",
+      "name": "Вогняна куля",
+      "subtitle": "Саске",
+      "accentHex": "#ffb65c",
+      "mode": "fireball",
+      "description": "Вогняна корона з язиками полум’я."
+    },
+    {
+      "id": "amaterasu",
+      "name": "Аматерасу",
+      "subtitle": "Ітачі / Саске",
+      "accentHex": "#c3a0ed",
+      "mode": "amaterasu",
+      "description": "Чорне полум’я з холодним фіолетовим краєм."
+    }
+  ],
+  "musicTracks": [
+    {
+      "id": "1584791975",
+      "title": "The Rising Fighting Spirit",
+      "asset": "audio/1584791975.m4a"
+    },
+    {
+      "id": "1584792236",
+      "title": "Strong and Strike",
+      "asset": "audio/1584792236.m4a"
+    },
+    {
+      "id": "1584792240",
+      "title": "Naruto Main Theme",
+      "asset": "audio/1584792240.m4a"
+    }
+  ],
+  "highlightSounds": [
+    {
+      "id": "jutsu",
+      "title": "Завершення печатки",
+      "asset": "audio/v7-seal-complete-focus.wav"
+    },
+    {
+      "id": "amaterasu",
+      "title": "Аматерасу",
+      "asset": "audio/v5-amaterasu-focus.wav"
+    },
+    {
+      "id": "rasenshuriken",
+      "title": "Расенсюрикен",
+      "asset": "audio/v5-rasenshuriken-focus.wav"
+    },
+    {
+      "id": "hiraishin",
+      "title": "Хірайшин",
+      "asset": "audio/v5-hiraishin-focus.wav"
+    },
+    {
+      "id": "summoning",
+      "title": "Виклик жаби",
+      "asset": "audio/v5-summoning-focus.wav"
+    },
+    {
+      "id": "sharingan",
+      "title": "Шарінґан",
+      "asset": "audio/v5-sharingan-focus.wav"
+    }
+  ],
+  "audio": {
+    "uiConfirm": "audio/v5-ui-confirm.wav",
+    "uiFocusFallback": "audio/v5-sharingan-focus.wav"
+  },
+  "runner": {
+    "title": "Ліс Конохи",
+    "readyTitle": "Ліс кличе.",
+    "readyDesc": "Перестрибуй колоди й тренувальні стовпи.\nРоби підкат під летючими сюрікенами.",
+    "readyCta": "OK · Рушай",
+    "pauseTitle": "Зупинка в лісі.",
+    "overTitle": "Забіг завершено.",
+    "footerHint": "↑ / OK — стрибок  •  ↓ — підкат  •  ←/→ — герой  •  Back — вихід",
+    "backdropAsset": "game/konoha-forest.webp",
+    "backdropScrollFactor": 0.0,
+    "groundAsset": "",
+    "stageBgColor": "#425957",
+    "roadColor": "#977948",
+    "roadTrimColor": "#dac18c",
+    "roadDashColor": "#342d25",
+    "dustColor": "#ddcba2",
+    "heroes": [
+      {
+        "id": "naruto",
+        "name": "Наруто",
+        "shortName": "Наруто",
+        "motto": "Ніколи не здаватися.",
+        "width": 48.0,
+        "height": 84.0,
+        "cadence": 11.0,
+        "hopStyle": "none",
+        "hopAmplitude": 0.0,
+        "shadowWidth": 35.0,
+        "spriteFormat": "grid_4x2",
+        "motionAsset": "game/game-naruto-motion.webp",
+        "slideAsset": "game/game-naruto-slide.webp",
+        "drawW": 116.0,
+        "drawH": 116.0,
+        "slideDrawW": 142.0,
+        "slideDrawH": 142.0,
+        "baselineRatio": 0.9726,
+        "primaryColor": "#ed943f",
+        "accentColor": "#f2c576"
+      },
+      {
+        "id": "gamabunta",
+        "name": "Гамабунта",
+        "shortName": "Гамабунта",
+        "motto": "Один стрибок — ціла пригода.",
+        "width": 80.0,
+        "height": 65.0,
+        "cadence": 6.4,
+        "hopStyle": "steps",
+        "hopAmplitude": 9.0,
+        "shadowWidth": 58.0,
+        "spriteFormat": "grid_4x2",
+        "motionAsset": "game/game-gamabunta-motion.webp",
+        "slideAsset": "game/game-gamabunta-slide.webp",
+        "drawW": 142.0,
+        "drawH": 142.0,
+        "slideDrawW": 145.6,
+        "slideDrawH": 145.6,
+        "baselineRatio": 0.9726,
+        "primaryColor": "#c94c38",
+        "accentColor": "#f2c576"
+      }
+    ],
+    "obstacles": {
+      "low": {
+        "kind": "log",
+        "width": 64.0,
+        "height": 48.0,
+        "frames": [],
+        "spinDegPerSec": 0.0,
+        "padPx": 0.0,
+        "fallbackShape": "log",
+        "primaryColor": "#785a37",
+        "secondaryColor": "#cbab70"
+      },
+      "tall": {
+        "kind": "stake",
+        "width": 40.0,
+        "height": 74.0,
+        "frames": [],
+        "spinDegPerSec": 0.0,
+        "padPx": 0.0,
+        "fallbackShape": "stake",
+        "primaryColor": "#a98a54",
+        "secondaryColor": "#dfc58d"
+      },
+      "aerial": {
+        "kind": "shuriken",
+        "width": 42.0,
+        "height": 34.0,
+        "frames": [],
+        "spinDegPerSec": 500.0,
+        "padPx": 0.0,
+        "fallbackShape": "shuriken",
+        "primaryColor": "#bfd0cf",
+        "secondaryColor": "#28443d"
+      }
+    }
+  }
+}

@@ -1,0 +1,483 @@
+{
+  "schemaVersion": 1,
+  "meta": {
+    "id": "ghibli",
+    "version": 1,
+    "minCoreVersion": 1,
+    "name": "Долина Ghibli",
+    "subtitle": "Вітер над долиною · 8 краєвидів, 6 духів та 3-геройний забіг",
+    "effectDriver": "ghibli",
+    "glyphStyle": "ghibli",
+    "brandLogoAsset": ""
+  },
+  "palette": {
+    "bg": "#13211b",
+    "ink": "#1b2e25",
+    "paper": "#f6eed8",
+    "accent": "#e8b858",
+    "accentSecondary": "#94c684",
+    "gold": "#efd18c",
+    "muted": "#a4b8a6",
+    "mutedLight": "#dcd7c2",
+    "panelStart": "#233a2e",
+    "panelEnd": "#15251d",
+    "cardBg": "#1c3127",
+    "cardActive": "#352f1d",
+    "cardBorder": "#e8b858",
+    "buttonBg": "#21382c",
+    "buttonFocus": "#335342",
+    "translucentBg": "#8813211b",
+    "scrimLeft": [
+      "#cc13211b",
+      "#7a13211b",
+      "#0013211b"
+    ],
+    "scrimBottom": [
+      "#ec13211b",
+      "#bf13211b",
+      "#0013211b"
+    ]
+  },
+  "typography": {
+    "uiRegular": "fonts/NunitoSans.ttf",
+    "uiBold": "fonts/NunitoSans.ttf",
+    "displayRegular": "fonts/Caveat.ttf",
+    "displayBold": "fonts/Caveat.ttf",
+    "displayItalicBold": "fonts/Caveat.ttf"
+  },
+  "strings": {
+    "appTitle": "Долина Ghibli",
+    "libraryTitle": "Усі застосунки",
+    "librarySubtitle": "Каталог застосунків телевізора",
+    "scenesTitle": "Краєвиди",
+    "scenesSubtitle": "8 живописних краєвидів долини",
+    "effectsTitle": "Духи та магія",
+    "effectsSubtitle": "6 духів навігації",
+    "settingsTitle": "Налаштування",
+    "orderTitle": "Порядок обраного",
+    "gameTitle": "Стежка долини",
+    "archiveLabel": "Усі застосунки",
+    "storePromoHint": "",
+    "brandSubtitle": "ВІТЕР НАД ДОЛИНОЮ",
+    "dockTitle": "Улюблені застосунки",
+    "archiveSubtitle": "Повний каталог",
+    "footerSignature": "Долина Ghibli · Вітер змін"
+  },
+  "defaults": {
+    "sceneId": "totoro_forest",
+    "techniqueId": "soot_sprites",
+    "musicId": "meadow_morning",
+    "highlightSoundId": "soot_sprites",
+    "runnerHeroId": "soot"
+  },
+  "scenes": [
+    {
+      "id": "totoro_forest",
+      "title": "Камфорний ліс",
+      "subtitle": "Тиша під кроною",
+      "badge": "Мій сусід Тоторо · літній полудень",
+      "accentHex": "#94c684",
+      "darkText": false,
+      "heroTitle": "Подих<br><em>лісу.</em>",
+      "heroDesc": "Старе камфорне дерево береже спокій долини.<br>У тіні листя завжди знайдеться місце для дива.",
+      "image": "scenes/scene-totoro_forest.jpg",
+      "thumb": "scenes/thumb-totoro_forest.webp",
+      "particles": "leaf",
+      "palette": [
+        "#b9d89c",
+        "#e8c878"
+      ]
+    },
+    {
+      "id": "bathhouse_dusk",
+      "title": "Купальні у сутінках",
+      "subtitle": "Світло ліхтарів",
+      "badge": "Віднесені привидами · міст над рікою",
+      "accentHex": "#e8b858",
+      "darkText": false,
+      "heroTitle": "Вогні<br><em>сутінків.</em>",
+      "heroDesc": "Коли вечір опускається на воду, спалахують ліхтарі.<br>Кожна подорож повертає до справжнього імені.",
+      "image": "scenes/scene-bathhouse_dusk.jpg",
+      "thumb": "scenes/thumb-bathhouse_dusk.webp",
+      "particles": "ember",
+      "palette": [
+        "#f2c879",
+        "#d96b4b"
+      ]
+    },
+    {
+      "id": "howl_meadow",
+      "title": "Луг мандрівного замку",
+      "subtitle": "Серед хмар і трав",
+      "badge": "Мандрівний замок · альпійська долина",
+      "accentHex": "#b8d69a",
+      "darkText": false,
+      "heroTitle": "Вітер<br><em>свободи.</em>",
+      "heroDesc": "Над квітучими пагорбами пливуть літні хмари.<br>Серце завжди знає дорогу, куди рушати далі.",
+      "image": "scenes/scene-howl_meadow.jpg",
+      "thumb": "scenes/thumb-howl_meadow.webp",
+      "particles": "petal",
+      "palette": [
+        "#f6eed8",
+        "#a8d08d"
+      ]
+    },
+    {
+      "id": "kiki_coast",
+      "title": "Приморська пекарня",
+      "subtitle": "Назустріч морю",
+      "badge": "Служба доставки Кікі · політ над затокою",
+      "accentHex": "#d96b4b",
+      "darkText": false,
+      "heroTitle": "Політ<br><em>над морем.</em>",
+      "heroDesc": "Солоний вітер здіймає вітрила й настрій.<br>Свій шлях починається з першого сміливого кроку.",
+      "image": "scenes/scene-kiki_coast.jpg",
+      "thumb": "scenes/thumb-kiki_coast.webp",
+      "particles": "wind",
+      "palette": [
+        "#f6eed8",
+        "#8fc7df"
+      ]
+    },
+    {
+      "id": "mononoke_cedars",
+      "title": "Праліс кедрів",
+      "subtitle": "Голос джерела",
+      "badge": "Принцеса Мононоке · духи кодама",
+      "accentHex": "#8fd4a8",
+      "darkText": true,
+      "heroTitle": "Дух<br><em>пралісу.</em>",
+      "heroDesc": "Крізь древні кедри пробивається золоте проміння.<br>Ліс живий, доки його слухають із повагою.",
+      "image": "scenes/scene-mononoke_cedars.jpg",
+      "thumb": "scenes/thumb-mononoke_cedars.webp",
+      "particles": "spore",
+      "palette": [
+        "#c6f2d4",
+        "#8fd4a8"
+      ]
+    },
+    {
+      "id": "laputa_sky",
+      "title": "Острів у хмарах",
+      "subtitle": "Сад високо в небі",
+      "badge": "Небесний замок Лапута · небесний сад",
+      "accentHex": "#8dc6e8",
+      "darkText": true,
+      "heroTitle": "Сад<br><em>у хмарах.</em>",
+      "heroDesc": "Серед білих веж із хмар квітне давній сад.<br>Навіть камінь пам’ятає тепло добрих рук.",
+      "image": "scenes/scene-laputa_sky.jpg",
+      "thumb": "scenes/thumb-laputa_sky.webp",
+      "particles": "petal",
+      "palette": [
+        "#f6eed8",
+        "#b5daf0"
+      ]
+    },
+    {
+      "id": "ponyo_cliff",
+      "title": "Будинок на скелі",
+      "subtitle": "Берег теплої хвилі",
+      "badge": "Рибка Поньо · бухта на заході",
+      "accentHex": "#6dc2be",
+      "darkText": true,
+      "heroTitle": "Світло<br><em>на скелі.</em>",
+      "heroDesc": "Будиночок над хвилями зустрічає кожен світанок.<br>Тепле вікно на скелі завжди чекає на тебе.",
+      "image": "scenes/scene-ponyo_cliff.jpg",
+      "thumb": "scenes/thumb-ponyo_cliff.webp",
+      "particles": "wind",
+      "palette": [
+        "#d8f0ec",
+        "#e8b858"
+      ]
+    },
+    {
+      "id": "winter_train",
+      "title": "Потяг крізь тишу",
+      "subtitle": "Вода й сніжинки",
+      "badge": "Віднесені привидами · зимові сутінки",
+      "accentHex": "#b8cde0",
+      "darkText": true,
+      "heroTitle": "Шлях<br><em>по воді.</em>",
+      "heroDesc": "Самотній вагон ковзає дзеркалом тихої води.<br>У спокої вечора народжуються найтепліші спогади.",
+      "image": "scenes/scene-winter_train.jpg",
+      "thumb": "scenes/thumb-winter_train.webp",
+      "particles": "snow",
+      "palette": [
+        "#f0f5fa",
+        "#f2c879"
+      ]
+    }
+  ],
+  "quotes": {
+    "totoro_forest": {
+      "id": "totoro",
+      "author": "Мій сусід Тоторо",
+      "text": "Дерева й люди колись були найкращими друзями."
+    },
+    "bathhouse_dusk": {
+      "id": "chihiro",
+      "author": "Віднесені привидами",
+      "text": "Те, що сталося одного разу, ніколи не забувається назавжди."
+    },
+    "howl_meadow": {
+      "id": "sophie",
+      "author": "Мандрівний замок",
+      "text": "Серце — важкий тягар, але саме воно зігріває дорогу."
+    },
+    "kiki_coast": {
+      "id": "kiki",
+      "author": "Служба доставки Кікі",
+      "text": "Ми самі знаходимо своє натхнення — іноді воно поруч із вітром."
+    },
+    "mononoke_cedars": {
+      "id": "ashitaka",
+      "author": "Принцеса Мононоке",
+      "text": "Дивись на світ очима, не затьмареними гнівом."
+    },
+    "laputa_sky": {
+      "id": "sheeta",
+      "author": "Небесний замок Лапута",
+      "text": "Хай якою великою буде сила, без землі під ногами не вижити."
+    },
+    "ponyo_cliff": {
+      "id": "sosuke",
+      "author": "Рибка Поньо",
+      "text": "Не хвилюйся, я завжди берегтиму світло на нашому березі."
+    },
+    "winter_train": {
+      "id": "train",
+      "author": "Потяг над водою",
+      "text": "Навіть у тиші між станціями триває дивовижна подорож."
+    }
+  },
+  "techniques": [
+    {
+      "id": "soot_sprites",
+      "name": "Сусуватарі",
+      "subtitle": "Пилові духи · компейто",
+      "accentHex": "#e8b858",
+      "mode": "soot_sprites",
+      "description": "Грайливі пилові духи перестрибують між іконками, несучи зірочки компейто."
+    },
+    {
+      "id": "calcifer",
+      "name": "Полум’я Кальцифера",
+      "subtitle": "Мандрівний замок",
+      "accentHex": "#f29d4b",
+      "mode": "calcifer",
+      "description": "Теплий вінок живого полум’я вогнища з легкими іскрами навколо картки."
+    },
+    {
+      "id": "kodama",
+      "name": "Сяйво Кодама",
+      "subtitle": "Принцеса Мононоке",
+      "accentHex": "#a4e8be",
+      "mode": "kodama",
+      "description": "Лагідне смарагдове сяйво лісових духів та світлячків пралісу."
+    },
+    {
+      "id": "wind_petal",
+      "name": "Вітер долини",
+      "subtitle": "Літній бриз і пелюстки",
+      "accentHex": "#94c684",
+      "mode": "wind_petal",
+      "description": "М’які потоки весняного вітру з пелюстками та листям камфори."
+    },
+    {
+      "id": "aetherium",
+      "name": "Кристал Лапути",
+      "subtitle": "Небесний камінь",
+      "accentHex": "#8fd8ff",
+      "mode": "aetherium",
+      "description": "Сяюче кільце давнього небесного кристала з золотими лініями."
+    },
+    {
+      "id": "paper_birds",
+      "name": "Паперові птахи",
+      "subtitle": "Віднесені привидами",
+      "accentHex": "#f6eed8",
+      "mode": "paper_birds",
+      "description": "Зграйка білих паперових пташок оріґамі, що кружляють навколо вибору."
+    }
+  ],
+  "musicTracks": [
+    {
+      "id": "meadow_morning",
+      "title": "Шлях вітру · Тоторо",
+      "asset": "audio/music-meadow_morning.ogg"
+    },
+    {
+      "id": "lantern_dusk",
+      "title": "Один літній день · Привиди",
+      "asset": "audio/music-lantern_dusk.ogg"
+    },
+    {
+      "id": "sky_garden",
+      "title": "Карусель життя · Замок Хаула",
+      "asset": "audio/music-sky_garden.ogg"
+    }
+  ],
+  "highlightSounds": [
+    {
+      "id": "soot_sprites",
+      "title": "Дзвіночок компейто",
+      "asset": "audio/ghibli-soot_sprites-focus.wav"
+    },
+    {
+      "id": "calcifer",
+      "title": "Іскра вогнища",
+      "asset": "audio/ghibli-calcifer-focus.wav"
+    },
+    {
+      "id": "kodama",
+      "title": "Шепіт кодама",
+      "asset": "audio/ghibli-kodama-focus.wav"
+    },
+    {
+      "id": "wind_petal",
+      "title": "Подих вітру",
+      "asset": "audio/ghibli-wind_petal-focus.wav"
+    },
+    {
+      "id": "aetherium",
+      "title": "Резонанс кристала",
+      "asset": "audio/ghibli-aetherium-focus.wav"
+    },
+    {
+      "id": "paper_birds",
+      "title": "Помах паперу",
+      "asset": "audio/ghibli-paper_birds-focus.wav"
+    }
+  ],
+  "audio": {
+    "uiConfirm": "audio/ghibli-ui-chime.wav",
+    "uiFocusFallback": "audio/ghibli-soot_sprites-focus.wav"
+  },
+  "runner": {
+    "title": "Стежка долини",
+    "readyTitle": "Вітер долини.",
+    "readyDesc": "Перестрибуй каміння та пні.\nПригинайся під гірськими птахами.",
+    "readyCta": "OK · У дорогу",
+    "pauseTitle": "Перепочинок у долині.",
+    "overTitle": "Прогулянку завершено.",
+    "footerHint": "↑ / OK — стрибок  •  ↓ — пригнутися  •  ←/→ — герой  •  Back — вихід",
+    "backdropAsset": "game/ghibli-valley.webp",
+    "backdropScrollFactor": 0.3,
+    "groundAsset": "game/ghibli-ground.webp",
+    "stageBgColor": "#1b2e25",
+    "roadColor": "#3d5940",
+    "roadTrimColor": "#94c684",
+    "roadDashColor": "#233a2e",
+    "dustColor": "#efd18c",
+    "heroes": [
+      {
+        "id": "soot",
+        "name": "Сусуватарі",
+        "shortName": "Сусуватарі",
+        "motto": "Маленькі лапки долають велику дорогу.",
+        "width": 56.0,
+        "height": 74.0,
+        "cadence": 10.2,
+        "hopStyle": "sine",
+        "hopAmplitude": 7.0,
+        "shadowWidth": 36.0,
+        "spriteFormat": "strip_6x1",
+        "motionAsset": "game/game-soot-motion.webp",
+        "slideAsset": "game/game-soot-slide.webp",
+        "drawW": 116.0,
+        "drawH": 116.0,
+        "slideDrawW": 134.0,
+        "slideDrawH": 134.0,
+        "baselineRatio": 0.9726,
+        "primaryColor": "#2a2a2e",
+        "accentColor": "#e8b858"
+      },
+      {
+        "id": "kodama",
+        "name": "Кодама",
+        "shortName": "Кодама",
+        "motto": "Шепіт пралісу веде вперед.",
+        "width": 64.0,
+        "height": 78.0,
+        "cadence": 9.4,
+        "hopStyle": "sine",
+        "hopAmplitude": 6.0,
+        "shadowWidth": 38.0,
+        "spriteFormat": "strip_6x1",
+        "motionAsset": "game/game-kodama-motion.webp",
+        "slideAsset": "game/game-kodama-slide.webp",
+        "drawW": 120.0,
+        "drawH": 120.0,
+        "slideDrawW": 138.0,
+        "slideDrawH": 138.0,
+        "baselineRatio": 0.9726,
+        "primaryColor": "#dceee2",
+        "accentColor": "#94c684"
+      },
+      {
+        "id": "totoro",
+        "name": "Тоторо",
+        "shortName": "Тоторо",
+        "motto": "Велике серце й легкі кроки лісу.",
+        "width": 64.0,
+        "height": 78.0,
+        "cadence": 7.8,
+        "hopStyle": "steps",
+        "hopAmplitude": 8.0,
+        "shadowWidth": 48.0,
+        "spriteFormat": "strip_6x1",
+        "motionAsset": "game/game-totoro-motion.webp",
+        "slideAsset": "game/game-totoro-slide.webp",
+        "drawW": 132.0,
+        "drawH": 132.0,
+        "slideDrawW": 144.0,
+        "slideDrawH": 144.0,
+        "baselineRatio": 0.9726,
+        "primaryColor": "#8b8e85",
+        "accentColor": "#efd18c"
+      }
+    ],
+    "obstacles": {
+      "low": {
+        "kind": "stone",
+        "width": 64.0,
+        "height": 48.0,
+        "frames": [
+          "game/obs-stone.webp"
+        ],
+        "spinDegPerSec": 0.0,
+        "padPx": 8.0,
+        "fallbackShape": "log",
+        "primaryColor": "#59635d",
+        "secondaryColor": "#94c684"
+      },
+      "tall": {
+        "kind": "stump",
+        "width": 44.0,
+        "height": 74.0,
+        "frames": [
+          "game/obs-stump.webp"
+        ],
+        "spinDegPerSec": 0.0,
+        "padPx": 8.0,
+        "fallbackShape": "stake",
+        "primaryColor": "#6e513b",
+        "secondaryColor": "#a48263"
+      },
+      "aerial": {
+        "kind": "bird",
+        "width": 48.0,
+        "height": 36.0,
+        "frames": [
+          "game/obs-bird-up.webp",
+          "game/obs-bird-down.webp"
+        ],
+        "spinDegPerSec": 0.0,
+        "padPx": 8.0,
+        "fallbackShape": "shuriken",
+        "primaryColor": "#f6eed8",
+        "secondaryColor": "#d96b4b"
+      }
+    }
+  }
+}

@@ -1,0 +1,14 @@
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+__pycache__/
+*.pyc
+*.jks
+*.keystore
+*.p12
+/releases/
+/release-staging/
+/verification/

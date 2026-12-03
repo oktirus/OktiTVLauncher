@@ -1,0 +1,163 @@
+package ua.oktirus.tv.okti.store;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import ua.oktirus.tv.okti.updates.GitHubHttpHelper;
+import ua.oktirus.tv.okti.updates.GitHubReleaseClient;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.IntConsumer;
+
+/**
+ * Cancellable HTTPS client for fetching themes-index.json and streaming theme .zip packs
+ * from oktirus/OktiTVThemes GitHub Releases without buffering in RAM.
+ */
+public final class ThemeStoreClient {
+    public interface ConnectionFactory {
+        HttpURLConnection open(URL url) throws IOException;
+    }
+
+    private final ConnectionFactory connections;
+    private final AtomicBoolean cancelled = new AtomicBoolean();
+    private volatile HttpURLConnection activeConnection;
+
+    public ThemeStoreClient() {
+        this(url -> (HttpURLConnection) url.openConnection());
+    }
+
+    public ThemeStoreClient(ConnectionFactory connections) {
+        this.connections = connections;
+    }
+
+    public void cancel() {
+        cancelled.set(true);
+        HttpURLConnection conn = activeConnection;
+        if (conn != null) conn.disconnect();
+    }
+
+    public boolean isCancelled() {
+        return cancelled.get();
+    }
+
+    public List<ThemeCatalogEntry> fetchCatalog() throws IOException, JSONException {
+        JSONObject release = readJson("https://api.github.com/repos/" + ThemeCatalogEntry.REPOSITORY + "/releases/latest");
+        JSONArray assets = release.getJSONArray("assets");
+        String indexUrl = null;
+        for (int i = 0; i < assets.length(); i++) {
+            JSONObject a = assets.getJSONObject(i);
+            if ("themes-index.json".equals(a.optString("name"))) {
+                indexUrl = a.getString("browser_download_url");
+                break;
+            }
+        }
+        if (indexUrl == null) throw new IOException("Каталог themes-index.json ще не опубліковано.");
+        return ThemeCatalogEntry.parseCatalog(readJson(indexUrl));
+    }
+
+    public File downloadThemeZip(ThemeCatalogEntry entry, File downloadDir, IntConsumer progress) throws IOException {
+        if (!downloadDir.isDirectory() && !downloadDir.mkdirs()) {
+            throw new IOException("Не вдалося створити теку завантажень.");
+        }
+        long requiredBytes = (long) (entry.bytes * 2.5) + 10L * 1024 * 1024;
+        if (downloadDir.getUsableSpace() < requiredBytes) {
+            throw new IOException("Недостатньо вільного місця на телевізорі.");
+        }
+
+        File part = new File(downloadDir, entry.id + ".zip.part");
+        File complete = new File(downloadDir, entry.id + ".zip");
+        HttpURLConnection conn = open(entry.zipUrl);
+        boolean finished = false;
+        try (InputStream in = conn.getInputStream(); FileOutputStream out = new FileOutputStream(part)) {
+            long contentLen = conn.getContentLengthLong();
+            if (contentLen > 0 && contentLen != entry.bytes) {
+                throw new IOException("Сервер повернув неочікуваний розмір архіву.");
+            }
+            MessageDigest md = sha256();
+            byte[] buf = new byte[32768];
+            long total = 0;
+            int n, lastPct = -1;
+            while ((n = in.read(buf)) != -1) {
+                checkCancelled();
+                total += n;
+                if (total > entry.bytes) throw new IOException("Архів перевищує заявлений розмір.");
+                out.write(buf, 0, n);
+                md.update(buf, 0, n);
+                int pct = (int) (total * 100L / Math.max(1L, entry.bytes));
+                if (pct != lastPct) {
+                    if (progress != null) progress.accept(pct);
+                    lastPct = pct;
+                }
+            }
+            out.getFD().sync();
+            String digest = GitHubReleaseClient.hex(md.digest());
+            if (total != entry.bytes || !digest.equalsIgnoreCase(entry.sha256)) {
+                throw new IOException("Пошкоджений архів теми (SHA-256 не збігається).");
+            }
+            checkCancelled();
+            finished = true;
+        } finally {
+            conn.disconnect();
+            activeConnection = null;
+            if (!finished) Files.deleteIfExists(part.toPath());
+        }
+        Files.move(part.toPath(), complete.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        return complete;
+    }
+
+    private JSONObject readJson(String address) throws IOException, JSONException {
+        HttpURLConnection conn = open(address);
+        try (InputStream in = conn.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = in.read(buf)) != -1) {
+                checkCancelled();
+                if (out.size() + n > 256 * 1024) throw new IOException("Завеликий каталог тем.");
+                out.write(buf, 0, n);
+            }
+            return new JSONObject(new String(out.toByteArray(), StandardCharsets.UTF_8));
+        } finally {
+            conn.disconnect();
+            activeConnection = null;
+        }
+    }
+
+    private HttpURLConnection open(String address) throws IOException {
+        return GitHubHttpHelper.openWithRedirects(
+                address,
+                connections::open,
+                conn -> activeConnection = conn,
+                this::checkCancelled,
+                "Oktirus-OktiTV-ThemeStore",
+                25_000,
+                "Каталог тем ще не опубліковано на GitHub.",
+                "GitHub тимчасово обмежив запити. Спробуйте пізніше.",
+                "Помилка каталогу тем"
+        );
+    }
+
+    private void checkCancelled() throws IOException {
+        if (cancelled.get() || Thread.currentThread().isInterrupted()) {
+            throw new IOException("Операцію скасовано.");
+        }
+    }
+
+    private static MessageDigest sha256() {
+        try { return MessageDigest.getInstance("SHA-256"); }
+        catch (NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
+    }
+}
