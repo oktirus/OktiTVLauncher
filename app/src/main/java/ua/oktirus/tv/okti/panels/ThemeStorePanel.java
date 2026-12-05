@@ -465,7 +465,11 @@ public class ThemeStorePanel extends FrameLayout {
                     activeClient = null;
                     hideStatus();
                     rebuild();
-                    if (listener != null) listener.onToastMessage("Тему «" + installed.name + "» встановлено.");
+                    if (listener != null) {
+                        boolean active = installed.id.equals(ActiveTheme.current().descriptor().id);
+                        if (active) listener.onThemeActivated(installed.id);
+                        else listener.onToastMessage("Тему «" + installed.name + "» встановлено.");
+                    }
                 });
             } catch (Exception e) {
                 mainHandler.post(() -> {

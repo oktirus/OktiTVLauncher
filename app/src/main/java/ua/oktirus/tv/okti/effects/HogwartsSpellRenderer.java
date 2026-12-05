@@ -43,6 +43,7 @@ public class HogwartsSpellRenderer {
         public int direction = 1;
         public boolean isJumping = false;
         public long landTime = 0;
+        public long hoverEpochMs = 0;
         public int hopIndex = 0;
         public final float[] trailX = new float[TRAIL_CAP];
         public final float[] trailY = new float[TRAIL_CAP];
@@ -109,6 +110,8 @@ public class HogwartsSpellRenderer {
     private static final float SNITCH_SOCKET_LY = 244.0f / 384f;
     private static final float SNITCH_SOCKET_RX = 245.0f / 384f;
     private static final float SNITCH_SOCKET_RY = 244.0f / 384f;
+    private static final float[] SNITCH_TEASE_X = {0f, -0.30f, 0.12f, -0.52f};
+    private static final float[] SNITCH_TEASE_Y = {0f, -0.20f, 0.12f, -0.04f};
 
     public HogwartsSpellRenderer(Context context) {
         this.context = context.getApplicationContext();
@@ -136,7 +139,7 @@ public class HogwartsSpellRenderer {
 
     public static Set<String> platesFor(String spellId) {
         if ("golden_snitch".equals(spellId)) {
-            return new HashSet<>(Arrays.asList("golden_snitch-idle", "golden_snitch-jump"));
+            return Collections.singleton("golden_snitch-idle");
         }
         return Collections.emptySet();
     }
@@ -214,7 +217,7 @@ public class HogwartsSpellRenderer {
         return (bmp != null && !bmp.isRecycled()) ? bmp : null;
     }
 
-    private void recycleSnitchRig() {
+    private synchronized void recycleSnitchRig() {
         if (snitchSphereBmp != null && !snitchSphereBmp.isRecycled()) snitchSphereBmp.recycle();
         if (snitchLeftWingBmp != null && !snitchLeftWingBmp.isRecycled()) snitchLeftWingBmp.recycle();
         if (snitchRightWingBmp != null && !snitchRightWingBmp.isRecycled()) snitchRightWingBmp.recycle();
@@ -230,8 +233,12 @@ public class HogwartsSpellRenderer {
      * wings articulate physically around their exact ball-joint sockets with multi-exposure
      * film shutter motion blur — zero cartoon vector shapes or grey stickers!
      */
-    private void ensureSnitchRig(Bitmap idleBmp) {
-        if (idleBmp == null || idleBmp.isRecycled() || idleBmp == snitchRigSource) return;
+    private synchronized void ensureSnitchRig(Bitmap idleBmp) {
+        if (isDisposed || idleBmp == null || idleBmp.isRecycled() || idleBmp == snitchRigSource) return;
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O
+                && idleBmp.getConfig() == Bitmap.Config.HARDWARE) {
+            return;
+        }
         recycleSnitchRig();
         snitchRigSource = idleBmp;
 
@@ -498,33 +505,42 @@ public class HogwartsSpellRenderer {
                 if (rawP >= 1f) {
                     state.isJumping = false;
                     state.landTime = timeMs;
+                    state.hoverEpochMs = timeMs;
                     state.currentPos.set(perchX, perchY);
                 }
             } else {
                 // Hypnotic motionless hummingbird levitation + sudden furtive movie micro-darts!
-                float[] wx = {0f, -r * 0.30f, r * 0.12f, -r * 0.52f};
-                float[] wy = {0f, -r * 0.20f, r * 0.12f, -r * 0.04f};
-                double beatDur = 1.65; // longer motionless suspense, sharper burst like Philosopher's Stone
-                double beatPos = t / beatDur;
+                // Measure beat relative to hoverEpochMs so landing never teleports to another waypoint.
+                if (state.hoverEpochMs == 0L || timeMs < state.hoverEpochMs) {
+                    state.hoverEpochMs = timeMs;
+                }
+                double hoverT = (timeMs - state.hoverEpochMs) / 1000.0;
+                double beatDur = 1.65;
+                double beatPos = hoverT / beatDur;
                 int idx = ((int) Math.floor(beatPos)) & 3;
                 int nextIdx = (idx + 1) & 3;
                 double frac = beatPos - Math.floor(beatPos);
 
+                float wxCur = SNITCH_TEASE_X[idx] * r;
+                float wyCur = SNITCH_TEASE_Y[idx] * r;
+                float wxNext = SNITCH_TEASE_X[nextIdx] * r;
+                float wyNext = SNITCH_TEASE_Y[nextIdx] * r;
+
                 float baseOffX, baseOffY;
                 if (frac < 0.82) {
                     // Almost dead-still levitation (micro-mm organic float, razor-sharp sphere)
-                    baseOffX = wx[idx] + (float) (Math.sin(t * 2.7) * dp(0.9f));
-                    baseOffY = wy[idx] + (float) (Math.sin(t * 3.4) * dp(1.8f) + Math.sin(t * 31.0) * dp(0.45f));
+                    baseOffX = wxCur + (float) (Math.sin(t * 2.7) * dp(0.9f));
+                    baseOffY = wyCur + (float) (Math.sin(t * 3.4) * dp(1.8f) + Math.sin(t * 31.0) * dp(0.45f));
                     tiltDeg = (float) (Math.sin(t * 2.1) * 2.4);
                     bankYaw = (float) (Math.sin(t * 1.45) * 0.14);
                 } else {
                     // Instantaneous 290ms dart-and-stop maneuver!
                     double dpFrac = (frac - 0.82) / 0.18;
                     double easeOut = 1.0 - Math.pow(1.0 - dpFrac, 5.0);
-                    baseOffX = wx[idx] + (wx[nextIdx] - wx[idx]) * (float) easeOut;
-                    baseOffY = wy[idx] + (wy[nextIdx] - wy[idx]) * (float) easeOut
+                    baseOffX = wxCur + (wxNext - wxCur) * (float) easeOut;
+                    baseOffY = wyCur + (wyNext - wyCur) * (float) easeOut
                             - (float) (Math.sin(dpFrac * Math.PI) * dp(5.5f));
-                    float ddx = wx[nextIdx] - wx[idx];
+                    float ddx = wxNext - wxCur;
                     float dartSign = ddx >= 0f ? 1f : -1f;
                     if (Math.abs(ddx) > 4f) dir = ddx >= 0f ? 1 : -1;
                     float dartVel = (float) Math.sin(dpFrac * Math.PI);
@@ -549,16 +565,22 @@ public class HogwartsSpellRenderer {
             dir = 1;
         }
 
-        // Ensure 3-part photorealistic articulated rig is ready from golden_snitch-idle
+        // Ensure 3-part photorealistic articulated rig is ready and snapshot refs safely under lock
         Bitmap idleBmp = ensureBitmap("golden_snitch-idle");
         if (idleBmp != null && !idleBmp.isRecycled()) {
             ensureSnitchRig(idleBmp);
+        }
+        final Bitmap sphereRef, leftWingRef, rightWingRef;
+        synchronized (this) {
+            sphereRef = snitchSphereBmp;
+            leftWingRef = snitchLeftWingBmp;
+            rightWingRef = snitchRightWingBmp;
         }
         float spriteSize = r * (isPreview ? 1.16f : 1.24f);
 
         // 1. Film-realistic persistence-of-vision glint wake + faint shutter ghost of sphere during fast zips
         if (!isPreview && state.trailCount >= 2) {
-            drawSnitchFilmWake(canvas, state, timeMs, spriteSize);
+            drawSnitchFilmWake(canvas, state, timeMs, spriteSize, sphereRef);
         }
 
         // 2. Soft ambient shadow on icon surface below
@@ -636,9 +658,9 @@ public class HogwartsSpellRenderer {
             canvas.restore();
         }
 
-        if (snitchSphereBmp != null && !snitchSphereBmp.isRecycled()
-                && snitchLeftWingBmp != null && !snitchLeftWingBmp.isRecycled()
-                && snitchRightWingBmp != null && !snitchRightWingBmp.isRecycled()) {
+        if (sphereRef != null && !sphereRef.isRecycled()
+                && leftWingRef != null && !leftWingRef.isRecycled()
+                && rightWingRef != null && !rightWingRef.isRecycled()) {
             // Map the 384x384 sprite box so the engraved gold sphere sits exactly at (0, 0)
             float left = -SNITCH_SPHERE_CX * spriteSize;
             float top = -SNITCH_SPHERE_CY * spriteSize;
@@ -657,9 +679,9 @@ public class HogwartsSpellRenderer {
                 paint.setFilterBitmap(true);
                 paint.setAlpha(255);
                 dstRect.set(left, top, right, bottom);
-                canvas.drawBitmap(snitchLeftWingBmp, null, dstRect, paint);
-                canvas.drawBitmap(snitchRightWingBmp, null, dstRect, paint);
-                canvas.drawBitmap(snitchSphereBmp, null, dstRect, paint);
+                canvas.drawBitmap(leftWingRef, null, dstRect, paint);
+                canvas.drawBitmap(rightWingRef, null, dstRect, paint);
+                canvas.drawBitmap(sphereRef, null, dstRect, paint);
             } else {
                 // REAL CINEMA 180-DEGREE SHUTTER MOTION BLUR ON BOTH ARTICULATED FILIGREE WINGS!
                 // 7 real angularly-swept exposure samples of the ACTUAL metallic wing bitmaps
@@ -668,9 +690,9 @@ public class HogwartsSpellRenderer {
                 float rightPerspX = Math.max(0.58f, 1f - Math.max(0f, -bankYaw) * 0.34f);
                 // During rapid flight, sweep wings slightly further back along slipstream
                 float flightSweepBias = speedNorm * 14f;
-                drawMotionBlurredWing(canvas, snitchLeftWingBmp, left, top, right, bottom,
+                drawMotionBlurredWing(canvas, leftWingRef, left, top, right, bottom,
                         sockLX, sockLY, -1f, leftPerspX, flightSweepBias, t, speedNorm);
-                drawMotionBlurredWing(canvas, snitchRightWingBmp, left, top, right, bottom,
+                drawMotionBlurredWing(canvas, rightWingRef, left, top, right, bottom,
                         sockRX, sockRY, +1f, rightPerspX, flightSweepBias, t + 0.004, speedNorm);
 
                 // Razor-sharp 3D engraved golden sphere composited cleanly ON TOP of both sockets
@@ -679,7 +701,7 @@ public class HogwartsSpellRenderer {
                 paint.setFilterBitmap(true);
                 paint.setAlpha(255);
                 dstRect.set(left, top, right, bottom);
-                canvas.drawBitmap(snitchSphereBmp, null, dstRect, paint);
+                canvas.drawBitmap(sphereRef, null, dstRect, paint);
             }
         } else if (idleBmp != null && !idleBmp.isRecycled()) {
             paint.reset();
@@ -775,7 +797,7 @@ public class HogwartsSpellRenderer {
      * Renders a film-realistic persistence-of-vision golden shimmer wake + 2 subtle shutter-streak
      * ghosts of the golden sphere when darting at high speed (no thick cartoon ribbon!).
      */
-    private void drawSnitchFilmWake(Canvas canvas, SnitchState state, long nowMs, float spriteSize) {
+    private void drawSnitchFilmWake(Canvas canvas, SnitchState state, long nowMs, float spriteSize, Bitmap sphereRef) {
         final long maxAgeMs = 210L;
         int startIdx = (state.trailHead - state.trailCount + SnitchState.TRAIL_CAP) % SnitchState.TRAIL_CAP;
 
@@ -815,7 +837,7 @@ public class HogwartsSpellRenderer {
         }
 
         // 2. Subtle 35mm motion-blur afterimage ghosts of the engraved gold sphere when zipping fast
-        if (state.isJumping && snitchSphereBmp != null && !snitchSphereBmp.isRecycled()) {
+        if (state.isJumping && sphereRef != null && !sphereRef.isRecycled()) {
             float left = -SNITCH_SPHERE_CX * spriteSize;
             float top = -SNITCH_SPHERE_CY * spriteSize;
             dstRect.set(left, top, left + spriteSize, top + spriteSize);
@@ -831,7 +853,7 @@ public class HogwartsSpellRenderer {
                 canvas.save();
                 canvas.translate(state.trailX[idx], state.trailY[idx]);
                 paint.setAlpha((int) gAlpha);
-                canvas.drawBitmap(snitchSphereBmp, null, dstRect, paint);
+                canvas.drawBitmap(sphereRef, null, dstRect, paint);
                 canvas.restore();
                 drawnGhosts++;
             }

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """
 Deterministic Theme Pack builder & validator for Okti TV (OktiTVLauncher).
-Reads verified assets read-only from NarutoLauncher, StudioGhibliLauncher, and HogwartsCinemaLauncher,
-generates theme-sources/<id>/theme.json, packs theme-<id>-v1.zip + preview-<id>-v1.webp,
+Builds legacy imports and self-contained sources under theme-sources/<id>/.
+Packs theme-<id>-v<version>.zip and a store preview,
 verifies every referenced asset path, computes SHA-256, and writes releases/themes/themes-index.json.
 """
+import argparse
 import hashlib
 import json
 import os
@@ -529,8 +530,51 @@ def pack_one(spec: dict):
     with open(os.path.join(src_manifest_dir, "theme.json"), "w", encoding="utf-8") as f:
         f.write(manifest_json)
 
-    # Generate 640x360 preview.webp
-    preview_src = os.path.join(spec["assetsDir"], spec["previewScene"].replace("/", os.sep))
+    assets_dir = spec["assetsDir"]
+    files = collect_assets(assets_dir)
+    # Okti-specific icons overlaid on the existing launcher assets.
+    icons = os.path.join(src_manifest_dir, "icons")
+    if os.path.isdir(icons):
+        for name in os.listdir(icons):
+            if name.lower().endswith(".webp"):
+                files[f"icons/{name}"] = os.path.join(icons, name)
+    return pack_manifest(manifest, manifest_json, files, spec["previewScene"])
+
+
+def collect_assets(directory):
+    files = {}
+    for folder, _, names in os.walk(directory):
+        for name in names:
+            full = os.path.join(folder, name)
+            rel = os.path.relpath(full, directory).replace("\\", "/")
+            if rel != "fonts/NunitoSans.ttf":
+                files[rel] = full
+    return files
+
+
+def pack_manifest(manifest, manifest_json, files, preview_scene):
+    meta = manifest["meta"]
+    tid, ver = meta["id"], meta["version"]
+    scenes, techniques = manifest["scenes"], manifest["techniques"]
+    refs = [meta.get("brandLogoAsset"), *manifest["typography"].values(), *manifest["audio"].values()]
+    for scene in scenes:
+        refs.extend((scene["image"], scene["thumb"]))
+    for track in manifest["musicTracks"] + manifest["highlightSounds"]:
+        refs.append(track["asset"])
+    runner = manifest["runner"]
+    refs.extend(runner.get(key) for key in ("backdropAsset", "groundAsset"))
+    for hero in runner["heroes"]:
+        refs.extend(hero.get(key) for key in ("motionAsset", "slideAsset", "idleAsset", "jumpAsset"))
+    for obstacle in runner["obstacles"].values():
+        refs.extend(obstacle.get("frames", []))
+    missing = sorted({
+        ref for ref in refs if ref and ref not in files
+        and not os.path.isfile(os.path.join(CORE_SHARED_ASSETS, ref.replace("/", os.sep)))
+    })
+    if missing:
+        raise RuntimeError(f"Theme '{tid}' missing referenced assets: {missing}")
+
+    preview_src = files[preview_scene]
     preview_name = f"preview-{tid}-v{ver}.webp"
     preview_out = os.path.join(THEMES_OUT, preview_name)
     with Image.open(preview_src) as im:
@@ -551,58 +595,10 @@ def pack_one(spec: dict):
         add_bytes("theme.json", manifest_json.encode("utf-8"), compress=True)
         add_bytes("preview.webp", open(preview_out, "rb").read(), compress=False)
 
-        assets_dir = spec["assetsDir"]
-        rel_map = {}
-        for dp, _, fns in os.walk(assets_dir):
-            for fn in fns:
-                full = os.path.join(dp, fn)
-                rel = os.path.relpath(full, assets_dir).replace("\\", "/")
-                if rel == "fonts/NunitoSans.ttf":
-                    continue  # Shared in Core APK
-                rel_map[rel] = full
-        # Overlay Okti-specific extra assets (e.g. theme-sources/<id>/icons/icon-*.webp) without touching original repos
-        extra_icons_dir = os.path.join(src_manifest_dir, "icons")
-        if os.path.isdir(extra_icons_dir):
-            for fn in sorted(os.listdir(extra_icons_dir)):
-                if fn.lower().endswith(".webp"):
-                    rel_map[f"icons/{fn}"] = os.path.join(extra_icons_dir, fn)
-        for rel, full in sorted(rel_map.items()):
+        for rel, full in sorted(files.items()):
             ext = os.path.splitext(rel)[1].lower()
             compress = ext not in (".jpg", ".jpeg", ".webp", ".png", ".ogg", ".mp3")
             add_bytes(rel, open(full, "rb").read(), compress=compress)
-
-    # Validate every referenced path exists in ZIP or Core shared assets
-    refs = []
-    if spec.get("brandLogoAsset"):
-        refs.append(spec["brandLogoAsset"])
-    for sc in scenes:
-        refs.extend([sc["image"], sc["thumb"]])
-    for mt in music_tracks:
-        refs.append(mt["asset"])
-    for hs in highlight_sounds:
-        refs.append(hs["asset"])
-    refs.extend(spec["typography"].values())
-    refs.extend(spec["audio"].values())
-    r = spec["runner"]
-    for k in ("backdropAsset", "groundAsset"):
-        if r.get(k): refs.append(r[k])
-    for h in r["heroes"]:
-        for k in ("motionAsset", "slideAsset", "idleAsset", "jumpAsset"):
-            if h.get(k): refs.append(h[k])
-    for o in r["obstacles"].values():
-        refs.extend(o.get("frames", []))
-
-    missing = []
-    for ref in refs:
-        if not ref:
-            continue
-        if ref in packed_files:
-            continue
-        if os.path.isfile(os.path.join(CORE_SHARED_ASSETS, ref.replace("/", os.sep))):
-            continue
-        missing.append(ref)
-    if missing:
-        raise RuntimeError(f"Theme '{tid}' missing referenced assets: {missing}")
 
     size = os.path.getsize(zip_out)
     digest = sha256_file(zip_out)
@@ -610,10 +606,10 @@ def pack_one(spec: dict):
 
     return {
         "id": tid,
-        "name": spec["name"],
-        "subtitle": spec["subtitle"],
+        "name": meta["name"],
+        "subtitle": meta["subtitle"],
         "version": ver,
-        "minCoreVersion": 1,
+        "minCoreVersion": meta["minCoreVersion"],
         "bytes": size,
         "sha256": digest,
         "zipUrl": f"https://github.com/{REPO_THEMES}/releases/download/{RELEASE_TAG}/{zip_name}",
@@ -623,16 +619,53 @@ def pack_one(spec: dict):
     }
 
 
+def pack_source(directory):
+    path = os.path.join(directory, "theme.json")
+    with open(path, encoding="utf-8") as f:
+        manifest_json = f.read()
+    manifest = json.loads(manifest_json)
+    theme_id = os.path.basename(directory)
+    if not re.fullmatch(r"[a-z0-9_-]{2,40}", theme_id) or manifest["meta"]["id"] != theme_id:
+        raise ValueError(f"ID must match the theme source directory: {path}")
+    preview_scene = next(
+        scene["image"] for scene in manifest["scenes"]
+        if scene["id"] == manifest["defaults"]["sceneId"]
+    )
+    return pack_manifest(manifest, manifest_json, collect_assets(os.path.join(directory, "assets")), preview_scene)
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--theme", help="Build one self-contained theme without repacking the other themes")
+    args = parser.parse_args()
     os.makedirs(THEMES_OUT, exist_ok=True)
     os.makedirs(SOURCES_OUT, exist_ok=True)
-    entries = [pack_one(spec) for spec in THEME_SPECS]
+    index_path = os.path.join(THEMES_OUT, "themes-index.json")
+    sources = {
+        name: os.path.join(SOURCES_OUT, name)
+        for name in sorted(os.listdir(SOURCES_OUT))
+        if os.path.isdir(os.path.join(SOURCES_OUT, name, "assets"))
+    }
+    if args.theme:
+        if args.theme not in sources:
+            parser.error(f"No self-contained source for {args.theme!r}")
+        entries = []
+        if os.path.isfile(index_path):
+            with open(index_path, encoding="utf-8") as f:
+                entries = json.load(f)["themes"]
+        entry = pack_source(sources[args.theme])
+        # Retain existing catalog order and any independently built packs.
+        by_id = {item["id"]: item for item in entries}
+        by_id[entry["id"]] = entry
+        entries = list(by_id.values())
+    else:
+        entries = [pack_one(spec) for spec in THEME_SPECS]
+        entries.extend(pack_source(directory) for directory in sources.values())
     index = {
         "schemaVersion": 1,
         "repository": REPO_THEMES,
         "themes": entries,
     }
-    index_path = os.path.join(THEMES_OUT, "themes-index.json")
     with open(index_path, "w", encoding="utf-8") as f:
         json.dump(index, f, ensure_ascii=False, indent=2)
     print(f"Wrote catalog index: {index_path}")

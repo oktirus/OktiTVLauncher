@@ -178,14 +178,20 @@ public class ThemeRunnerView extends View {
                     bmp = BitmapFactory.decodeStream(is);
                 } catch (Exception ignored) {}
                 final Bitmap decoded = bmp;
+                final RunnerEnvironmentRenderer.NarutoStrips strips =
+                        ("bg".equals(key) && decoded != null && envRenderer.needsNarutoStrips())
+                                ? RunnerEnvironmentRenderer.buildNarutoStripsOffThread(decoded)
+                                : null;
                 mainHandler.post(() -> {
                     if (disposed || gen != loadGen) {
+                        if (strips != null) strips.recycleOutputs();
                         if (decoded != null && !decoded.isRecycled()) decoded.recycle();
                         return;
                     }
                     if (decoded != null) {
                         Bitmap prev = bitmaps.put(key, decoded);
                         if (prev != null && prev != decoded && !prev.isRecycled()) prev.recycle();
+                        if (strips != null) envRenderer.commitNarutoStrips(strips);
                         invalidate();
                     }
                 });
@@ -228,7 +234,7 @@ public class ThemeRunnerView extends View {
     }
 
     public void cycleHero(int delta) {
-        if (config.heroes.size() <= 1) return;
+        if (config.heroes.size() <= 1 || "running".equals(runner.status)) return;
         String next = runner.cycleHero(delta);
         envRenderer.resetParticles();
         prefs.setRunnerHero(next);

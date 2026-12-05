@@ -8,6 +8,8 @@ import android.graphics.RectF;
  * All drawing must reuse Paint/Path/Rect objects and respect relative monotonic double time.
  */
 public interface FocusEffectDriver {
+    float TRAIL_DURATION_SECONDS = 0.45f;
+
     void drawEffect(Canvas canvas, String effectId, RectF targetBounds, double elapsedSec, boolean motionEnabled);
     void drawStaticPreview(Canvas canvas, String effectId, RectF previewBounds);
     void onFocusMoved(String effectId, RectF fromBounds, RectF toBounds);
@@ -18,6 +20,9 @@ public interface FocusEffectDriver {
     default boolean isElevatedAboveDock(String effectId) {
         return false;
     }
+
+    /** Whether a mascot may travel past intervening cards in the same dock. */
+    default boolean allowsLongDockHop(String effectId) { return false; }
 
     /** Per-effect radius multiplier relative to emblem base radius (min(w, h) * 0.45f). */
     default float getTechniqueScale(String effectId) {
@@ -38,6 +43,12 @@ public interface FocusEffectDriver {
     /** Draws a motion trail between two dock icon centers when focus moves rapidly across cards. */
     default void drawTrail(Canvas canvas, String effectId, float ax, float ay, float bx, float by,
                            float life, double timeSec) {}
+
+    /** Provides the icon radius for trails whose artwork follows the dock layout. */
+    default void drawTrail(Canvas canvas, String effectId, float ax, float ay, float bx, float by,
+                           float radius, float life, double timeSec) {
+        drawTrail(canvas, effectId, ax, ay, bx, by, life, timeSec);
+    }
 
     /** Triggers a layout-safe mascot hop from its current resting position to the new adjacent card. */
     default void hopMascotTo(String effectId, float targetCx, float targetCy, float targetR, long nowMs) {}

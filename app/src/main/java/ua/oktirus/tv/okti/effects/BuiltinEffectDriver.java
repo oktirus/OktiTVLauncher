@@ -9,8 +9,7 @@ import ua.oktirus.tv.okti.theme.ActiveTheme;
 import ua.oktirus.tv.okti.theme.ThemePalette;
 
 /**
- * Lightweight procedural focus effect driver for the bundled Okti TV builtin theme.
- * Supports "halo_ring" (cyan luminous contour) and "amber_pulse" (warm golden pulse + sparks).
+ * Lightweight Canvas effects shared by the built-in theme and standalone theme packs.
  */
 public final class BuiltinEffectDriver implements FocusEffectDriver {
     private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -19,6 +18,9 @@ public final class BuiltinEffectDriver implements FocusEffectDriver {
     private final RectF ringRect = new RectF();
     private final RectF previewRect = new RectF();
     private final RectF drawBoundsRect = new RectF();
+    private MidnightGarlandRenderer garland;
+    private ChristmasStarRenderer christmasStar;
+    private FestiveFocusRenderer festive;
 
     public BuiltinEffectDriver() {
         strokePaint.setStyle(Paint.Style.STROKE);
@@ -29,6 +31,30 @@ public final class BuiltinEffectDriver implements FocusEffectDriver {
     @Override
     public void drawEffect(Canvas canvas, String effectId, RectF targetBounds, double elapsedSec, boolean motionEnabled) {
         if (targetBounds == null || targetBounds.isEmpty()) return;
+        if (FestiveFocusRenderer.supports(effectId)) {
+            float cx = targetBounds.centerX();
+            float cy = targetBounds.centerY();
+            float radius = Math.min(targetBounds.width(), targetBounds.height()) * 0.45f;
+            festive().drawUnderlay(canvas, effectId, cx, cy, radius);
+            festive().draw(canvas, effectId, cx, cy, radius, 0L, false);
+            return;
+        }
+        if (ChristmasStarRenderer.ID.equals(effectId)) {
+            float cx = targetBounds.centerX();
+            float cy = targetBounds.centerY();
+            float radius = Math.min(targetBounds.width(), targetBounds.height()) * 0.45f;
+            christmasStar().drawUnderlay(canvas, cx, cy, radius);
+            christmasStar().draw(canvas, cx, cy, radius, 0L, false);
+            return;
+        }
+        if (MidnightGarlandRenderer.ID.equals(effectId)) {
+            float cx = targetBounds.centerX();
+            float cy = targetBounds.centerY();
+            float radius = Math.min(targetBounds.width(), targetBounds.height()) * 0.45f;
+            garland().drawUnderlay(canvas, cx, cy, radius);
+            garland().drawRestingLamp(canvas, cx, cy, radius, 0f);
+            return;
+        }
         ThemePalette pal = ActiveTheme.current().palette();
         boolean amber = "amber_pulse".equals(effectId);
         int mainColor = amber ? pal.gold : pal.accent;
@@ -78,6 +104,18 @@ public final class BuiltinEffectDriver implements FocusEffectDriver {
     @Override
     public void drawEffect(Canvas canvas, String effectId, float cx, float cy, float r,
                            long timeMs, float burstLife, boolean motionEnabled) {
+        if (FestiveFocusRenderer.supports(effectId)) {
+            festive().draw(canvas, effectId, cx, cy, r, timeMs, motionEnabled);
+            return;
+        }
+        if (ChristmasStarRenderer.ID.equals(effectId)) {
+            christmasStar().draw(canvas, cx, cy, r, timeMs, motionEnabled);
+            return;
+        }
+        if (MidnightGarlandRenderer.ID.equals(effectId)) {
+            garland().drawRestingLamp(canvas, cx, cy, r, motionEnabled ? burstLife : 0f);
+            return;
+        }
         float half = Math.max(1f, r / 0.45f * 0.5f);
         drawBoundsRect.set(cx - half, cy - half, cx + half, cy + half);
         drawEffect(canvas, effectId, drawBoundsRect, timeMs / 1000.0, motionEnabled);
@@ -86,6 +124,18 @@ public final class BuiltinEffectDriver implements FocusEffectDriver {
     @Override
     public void drawStaticPreview(Canvas canvas, String effectId, RectF previewBounds) {
         if (previewBounds == null || previewBounds.isEmpty()) return;
+        if (FestiveFocusRenderer.supports(effectId)) {
+            festive().drawPreview(canvas, effectId, previewBounds);
+            return;
+        }
+        if (ChristmasStarRenderer.ID.equals(effectId)) {
+            christmasStar().drawPreview(canvas, previewBounds);
+            return;
+        }
+        if (MidnightGarlandRenderer.ID.equals(effectId)) {
+            garland().drawPreview(canvas, previewBounds);
+            return;
+        }
         float insetX = previewBounds.width() * 0.24f;
         float insetY = previewBounds.height() * 0.24f;
         previewRect.set(
@@ -95,6 +145,82 @@ public final class BuiltinEffectDriver implements FocusEffectDriver {
                 previewBounds.bottom - insetY
         );
         drawEffect(canvas, effectId, previewRect, 0.9, false);
+    }
+
+    @Override
+    public boolean isElevatedAboveDock(String effectId) {
+        return MidnightGarlandRenderer.ID.equals(effectId) || ChristmasStarRenderer.ID.equals(effectId)
+                || FestiveFocusRenderer.supports(effectId);
+    }
+
+    @Override
+    public boolean allowsLongDockHop(String effectId) {
+        return ChristmasStarRenderer.ID.equals(effectId) || FestiveFocusRenderer.supports(effectId);
+    }
+
+    @Override
+    public void hopMascotTo(String effectId, float cx, float cy, float radius, long nowMs) {
+        if (radius <= 0f) return;
+        if (FestiveFocusRenderer.supports(effectId)) {
+            festive().hopTo(effectId, cx, cy, radius, nowMs);
+        } else if (ChristmasStarRenderer.ID.equals(effectId)) {
+            christmasStar().hopTo(cx, cy, radius, nowMs);
+        }
+    }
+
+    @Override
+    public void resetMascotState() {
+        if (christmasStar != null) christmasStar.reset();
+        if (festive != null) festive.reset();
+    }
+
+    @Override
+    public void drawUnderlay(Canvas canvas, String effectId, float cx, float cy, float r) {
+        if (FestiveFocusRenderer.supports(effectId)) {
+            festive().drawUnderlay(canvas, effectId, cx, cy, r);
+        } else if (ChristmasStarRenderer.ID.equals(effectId)) {
+            christmasStar().drawUnderlay(canvas, cx, cy, r);
+        } else if (MidnightGarlandRenderer.ID.equals(effectId)) {
+            garland().drawUnderlay(canvas, cx, cy, r);
+        }
+    }
+
+    @Override
+    public void drawTrail(Canvas canvas, String effectId, float ax, float ay, float bx, float by,
+                          float radius, float life, double timeSec) {
+        if (MidnightGarlandRenderer.ID.equals(effectId) && radius > 0f && life > 0f) {
+            float progress = 1f - life / TRAIL_DURATION_SECONDS;
+            float opacity = Math.min(1f, life / 0.14f);
+            garland().drawTrail(canvas, ax, ay, bx, by, radius, progress, opacity);
+        }
+    }
+
+    @Override
+    public boolean isEffectIdle(String effectId, long nowMs) {
+        if (FestiveFocusRenderer.supports(effectId)) return festive().isIdle(effectId, nowMs);
+        return MidnightGarlandRenderer.ID.equals(effectId);
+    }
+
+    @Override
+    public void preloadEffect(String effectId) {
+        if (MidnightGarlandRenderer.ID.equals(effectId)) garland();
+        else if (ChristmasStarRenderer.ID.equals(effectId)) christmasStar();
+        else if (FestiveFocusRenderer.supports(effectId)) festive();
+    }
+
+    private FestiveFocusRenderer festive() {
+        if (festive == null) festive = new FestiveFocusRenderer();
+        return festive;
+    }
+
+    private ChristmasStarRenderer christmasStar() {
+        if (christmasStar == null) christmasStar = new ChristmasStarRenderer();
+        return christmasStar;
+    }
+
+    private MidnightGarlandRenderer garland() {
+        if (garland == null) garland = new MidnightGarlandRenderer();
+        return garland;
     }
 
     @Override

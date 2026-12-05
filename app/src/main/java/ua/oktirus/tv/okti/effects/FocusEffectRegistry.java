@@ -307,6 +307,7 @@ public final class FocusEffectRegistry {
         public void resetMascotState() {
             snitch.isJumping = false;
             snitch.landTime = 0L;
+            snitch.hoverEpochMs = 0L;
             snitch.clearTrail();
         }
 

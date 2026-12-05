@@ -590,6 +590,10 @@ public class OktiBehaviorRegressionTest {
 
     @Test
     public void goldenSnitchFlightTrailAndHoverMicroDartsRenderCleanly() {
+        java.util.Set<String> snitchPlates = ua.oktirus.tv.okti.effects.HogwartsSpellRenderer.platesFor("golden_snitch");
+        assertTrue("golden_snitch must request golden_snitch-idle plate", snitchPlates.contains("golden_snitch-idle"));
+        assertFalse("golden_snitch must not preload unused golden_snitch-jump plate", snitchPlates.contains("golden_snitch-jump"));
+
         Context app = RuntimeEnvironment.getApplication();
         ua.oktirus.tv.okti.effects.HogwartsSpellRenderer renderer =
                 new ua.oktirus.tv.okti.effects.HogwartsSpellRenderer(app);
@@ -604,7 +608,7 @@ public class OktiBehaviorRegressionTest {
             renderer.drawTechnique(canvas, "golden_snitch", 140f, 180f, 52f, 1580L, 0f, false, state);
             assertNotEquals("Snitch should perform furtive hover micro-darts", hoverStartX, state.currentPos.x, 1.5f);
 
-            // Trigger Quidditch S-curve zip to another dock card
+            // Trigger Quidditch S-curve zip to another dock card; finish at timestamp where global t/1.65 != 0
             renderer.hopSnitchTo(state, 460f, 180f, 52f, 1600L);
             assertTrue(state.isJumping);
             for (long ms = 1620L; ms <= 2050L; ms += 24L) {
@@ -612,9 +616,44 @@ public class OktiBehaviorRegressionTest {
             }
             assertFalse("Snitch zip must finish cleanly within duration", state.isJumping);
             assertTrue("Snitch zip must populate film-wake trail buffer", state.trailCount >= 2);
+
+            // Verify zero post-landing teleport on the very next hover frame (hoverEpochMs anchors waypoint 0)
+            float landedX = state.currentPos.x;
+            float landedY = state.currentPos.y;
+            renderer.drawTechnique(canvas, "golden_snitch", 460f, 180f, 52f, 2066L, 0f, false, state);
+            assertTrue("Snitch must not teleport horizontally right after landing (deltaX=" + Math.abs(state.currentPos.x - landedX) + ")",
+                    Math.abs(state.currentPos.x - landedX) < 5f);
+            assertTrue("Snitch must not teleport vertically right after landing (deltaY=" + Math.abs(state.currentPos.y - landedY) + ")",
+                    Math.abs(state.currentPos.y - landedY) < 5f);
         } finally {
             bmp.recycle();
             renderer.release();
+        }
+    }
+
+    @Test
+    public void runnerCycleHeroIsBlockedWhileRunning() throws Exception {
+        Context app = RuntimeEnvironment.getApplication();
+        ThemeManager.loadAndActivate(app, ThemeManager.BUILTIN_THEME_ID);
+        org.json.JSONObject twoHeroJson = new org.json.JSONObject("{"
+                + "\"heroes\":["
+                + "{\"id\":\"hero_a\",\"name\":\"Hero A\"},"
+                + "{\"id\":\"hero_b\",\"name\":\"Hero B\"}"
+                + "]}");
+        RunnerConfig cfg = RunnerConfig.parse(twoHeroJson);
+        ThemeRunnerView rv = new ThemeRunnerView(app, new PreferencesManager(app), cfg);
+        try {
+            RunnerPhysics runner = getField(rv, "runner");
+            String initialHero = runner.hero;
+            runner.start();
+            assertEquals("running", runner.status);
+            rv.cycleHero(1);
+            assertEquals("cycleHero must be ignored while runner is actively running", initialHero, runner.hero);
+            runner.status = "paused";
+            rv.cycleHero(1);
+            assertNotEquals("cycleHero should switch hero when runner is paused", initialHero, runner.hero);
+        } finally {
+            rv.release();
         }
     }
 }

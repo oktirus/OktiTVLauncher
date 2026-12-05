@@ -30,13 +30,18 @@ import java.util.List;
 public class FocusOverlayView extends View {
     private static final class Trail {
         float ax, ay, bx, by;
-        float life;
+        float radius, life;
         String technique;
     }
 
     private FocusEffectDriver driver;
     private View underlayView;
     private String effectId = "halo_ring";
+    private float lastUnderlayCx = -1f;
+    private float lastUnderlayCy = -1f;
+    private float lastUnderlayR = -1f;
+    private boolean lastUnderlayVisible = false;
+    private String lastUnderlayEffectId = null;
     private View targetView = null;
     private View lastDrawnMascotTarget = null;
     private float lastMascotTargetX = -1f;
@@ -108,7 +113,22 @@ public class FocusOverlayView extends View {
     }
 
     private void invalidateUnderlay() {
-        if (underlayView != null) underlayView.invalidate();
+        if (underlayView == null) return;
+        boolean vis = !disposed && driver != null && driver.isElevatedAboveDock(effectId)
+                && currentAlpha > 0.02f && currentCx > 0f && currentCy > 0f && currentR > 0f;
+        if (vis == lastUnderlayVisible
+                && (!vis || (Math.abs(currentCx - lastUnderlayCx) < 0.25f
+                && Math.abs(currentCy - lastUnderlayCy) < 0.25f
+                && Math.abs(currentR - lastUnderlayR) < 0.25f
+                && effectId.equals(lastUnderlayEffectId)))) {
+            return;
+        }
+        lastUnderlayVisible = vis;
+        lastUnderlayCx = currentCx;
+        lastUnderlayCy = currentCy;
+        lastUnderlayR = currentR;
+        lastUnderlayEffectId = effectId;
+        underlayView.invalidate();
     }
 
     public void setDriver(FocusEffectDriver newDriver) {
@@ -127,7 +147,10 @@ public class FocusOverlayView extends View {
 
     public void setEffectId(String effectId) {
         String next = effectId != null ? effectId : "halo_ring";
-        if (!next.equals(this.effectId)) resetMascotTracking();
+        if (!next.equals(this.effectId)) {
+            resetMascotTracking();
+            activeTrails.clear();
+        }
         this.effectId = next;
         settleUntilMs = SystemClock.uptimeMillis() + 320L;
         updateElevationForEffect();
@@ -166,6 +189,7 @@ public class FocusOverlayView extends View {
     /** Tracks the icon emblem inside a dock card (1:1 with ChakraFocusView/SpiritFocusView/SpellFocusView). */
     public void setTargetView(View cardView) {
         if (this.targetView == cardView) return;
+        View previousCard = this.targetView;
         this.targetView = cardView;
         this.burstLife = motionEnabled && cardView != null ? 1.0f : 0f;
         this.settleUntilMs = SystemClock.uptimeMillis() + 320L;
@@ -186,14 +210,21 @@ public class FocusOverlayView extends View {
                 float newTargetR = baseR * scale;
 
                 if (currentCx > 0f && currentCy > 0f && motionEnabled) {
-                    float dist = (float) Math.hypot(newTargetX - currentCx, newTargetY - currentCy);
+                    // Elevated effects snap to the measured icon. Keep successive trail
+                    // endpoints accurate even if another D-pad event arrives before onDraw.
+                    boolean anchored = previousCard != null && driver != null
+                            && driver.isElevatedAboveDock(effectId);
+                    float fromX = anchored ? targetCx : currentCx;
+                    float fromY = anchored ? targetCy : currentCy;
+                    float dist = (float) Math.hypot(newTargetX - fromX, newTargetY - fromY);
                     if (dist > 10f) {
                         Trail t = new Trail();
-                        t.ax = currentCx;
-                        t.ay = currentCy;
+                        t.ax = fromX;
+                        t.ay = fromY;
                         t.bx = newTargetX;
                         t.by = newTargetY;
-                        t.life = 0.45f;
+                        t.radius = newTargetR;
+                        t.life = FocusEffectDriver.TRAIL_DURATION_SECONDS;
                         t.technique = effectId;
                         activeTrails.add(t);
                         if (activeTrails.size() > 6) activeTrails.remove(0);
@@ -261,6 +292,7 @@ public class FocusOverlayView extends View {
                     && previous.isAttachedToWindow()
                     && previous.getParent() == targetView.getParent();
             boolean nearby = sameDock && ("golden_snitch".equals(effectId)
+                    || (driver != null && driver.allowsLongDockHop(effectId))
                     || (dx <= 1.5f * Math.max(previous.getWidth(), targetView.getWidth())
                     && dy <= 1.5f * Math.max(previous.getHeight(), targetView.getHeight())));
             if (nearby && (dx > 10f || dy > 10f) && driver != null) {
@@ -393,7 +425,8 @@ public class FocusOverlayView extends View {
                 if (tr.life <= 0f) {
                     activeTrails.remove(i);
                 } else {
-                    driver.drawTrail(canvas, tr.technique, tr.ax, tr.ay, tr.bx, tr.by, tr.life, timeSec);
+                    driver.drawTrail(canvas, tr.technique, tr.ax, tr.ay, tr.bx, tr.by,
+                            tr.radius, tr.life, timeSec);
                 }
             }
         }

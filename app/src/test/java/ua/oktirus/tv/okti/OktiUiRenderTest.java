@@ -3,6 +3,7 @@ package ua.oktirus.tv.okti;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.os.Looper;
 import android.view.View;
 
@@ -45,6 +46,129 @@ import static org.junit.Assert.*;
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @LooperMode(LooperMode.Mode.PAUSED)
 public class OktiUiRenderTest {
+
+    @Test
+    public void midnightGarlandLightsFollowFocusDirection() {
+        Context context = RuntimeEnvironment.getApplication();
+        FocusEffectDriver driver = FocusEffectRegistry.create(context, "builtin", null);
+        String effect = "midnight_garland";
+        Bitmap frame = Bitmap.createBitmap(440, 220, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(frame);
+        try {
+            assertTrue(driver.isElevatedAboveDock(effect));
+            assertTrue(driver.isEffectIdle(effect, 2000L));
+
+            float duration = FocusEffectDriver.TRAIL_DURATION_SECONDS;
+            driver.drawTrail(canvas, effect, 80f, 150f, 360f, 150f, 44f, duration * 0.81f, 0.1);
+            assertTrue(glowAlpha(frame, 80, 220) > glowAlpha(frame, 220, 360));
+
+            frame.eraseColor(Color.TRANSPARENT);
+            driver.drawTrail(canvas, effect, 80f, 150f, 360f, 150f, 44f, duration * 0.43f, 0.26);
+            assertTrue(glowAlpha(frame, 80, 220) < glowAlpha(frame, 220, 360));
+
+            frame.eraseColor(Color.TRANSPARENT);
+            driver.drawTrail(canvas, effect, 360f, 150f, 80f, 150f, 44f, duration * 0.81f, 0.1);
+            assertTrue(glowAlpha(frame, 80, 220) < glowAlpha(frame, 220, 360));
+
+            frame.eraseColor(Color.TRANSPARENT);
+            driver.drawUnderlay(canvas, effect, 170f, 150f, 44f);
+            assertTrue(Color.alpha(frame.getPixel(170, 99)) > 0);
+            assertEquals(0, Color.alpha(frame.getPixel(170, 150)));
+            driver.drawEffect(canvas, effect, 170f, 150f, 44f, 0L, 0f, false);
+            assertTrue(Color.alpha(frame.getPixel(210, 107)) > 0);
+        } finally {
+            frame.recycle();
+            driver.release();
+        }
+    }
+
+    private static long glowAlpha(Bitmap frame, int left, int right) {
+        long sum = 0;
+        for (int y = 70; y < 150; y++) {
+            for (int x = left; x < right; x++) {
+                sum += Color.alpha(frame.getPixel(x, y));
+            }
+        }
+        return sum;
+    }
+
+    @Test
+    public void christmasStarRetargetsFromItsCurrentArcPosition() {
+        FocusEffectDriver driver = FocusEffectRegistry.create(
+                RuntimeEnvironment.getApplication(), "builtin", null);
+        String effect = "christmas_star";
+        Bitmap frame = Bitmap.createBitmap(440, 240, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(frame);
+        try {
+            assertTrue(driver.isElevatedAboveDock(effect));
+            assertTrue(driver.allowsLongDockHop(effect));
+            driver.drawEffect(canvas, effect, 80f, 150f, 40f, 0L, 0f, true);
+            assertEquals(255, Color.alpha(frame.getPixel(111, 111)));
+
+            driver.hopMascotTo(effect, 260f, 150f, 40f, 100L);
+            frame.eraseColor(Color.TRANSPARENT);
+            driver.drawEffect(canvas, effect, 260f, 150f, 40f, 297L, 0f, true);
+            assertEquals(255, Color.alpha(frame.getPixel(201, 85)));
+            assertEquals(0, Color.alpha(frame.getPixel(291, 111)));
+
+            driver.hopMascotTo(effect, 330f, 150f, 40f, 297L);
+            frame.eraseColor(Color.TRANSPARENT);
+            driver.drawEffect(canvas, effect, 330f, 150f, 40f, 297L, 0f, true);
+            assertEquals(255, Color.alpha(frame.getPixel(201, 85)));
+
+            frame.eraseColor(Color.TRANSPARENT);
+            driver.drawEffect(canvas, effect, 330f, 150f, 40f, 720L, 0f, true);
+            assertEquals(255, Color.alpha(frame.getPixel(361, 111)));
+            assertEquals(0, Color.alpha(frame.getPixel(201, 85)));
+
+            driver.resetMascotState();
+            frame.eraseColor(Color.TRANSPARENT);
+            driver.drawEffect(canvas, effect, 80f, 150f, 40f, 800L, 1f, false);
+            assertEquals(255, Color.alpha(frame.getPixel(111, 111)));
+            assertEquals(0, Color.alpha(frame.getPixel(361, 111)));
+        } finally {
+            driver.release();
+            frame.recycle();
+        }
+    }
+
+    @Test
+    public void festivePropsCrossTheDockAndFinishTheirArrivalAnimation() {
+        FocusEffectDriver driver = FocusEffectRegistry.create(
+                RuntimeEnvironment.getApplication(), "builtin", null);
+        Bitmap rest = Bitmap.createBitmap(440, 240, Bitmap.Config.ARGB_8888);
+        Bitmap frame = Bitmap.createBitmap(440, 240, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(frame);
+        try {
+            for (String id : new String[]{"midnight_express", "midnight_snow_globe", "midnight_party_popper"}) {
+                driver.resetMascotState();
+                rest.eraseColor(Color.TRANSPARENT);
+                driver.drawEffect(new Canvas(rest), id, 80f, 150f, 40f, 0L, 0f, true);
+                assertTrue(id, driver.isElevatedAboveDock(id));
+                assertTrue(id, glowAlpha(rest, 70, 170) > 0L);
+
+                driver.hopMascotTo(id, 320f, 150f, 40f, 100L);
+                frame.eraseColor(Color.TRANSPARENT);
+                driver.drawEffect(canvas, id, 320f, 150f, 40f, 310L, 0f, true);
+                assertTrue(id, glowAlpha(frame, 170, 265) > 0L);
+                assertEquals(id, 0L, glowAlpha(frame, 305, 415));
+                assertFalse(id, driver.isEffectIdle(id, 310L));
+
+                frame.eraseColor(Color.TRANSPARENT);
+                driver.drawEffect(canvas, id, 320f, 150f, 40f, 650L, 0f, true);
+                assertTrue(id, glowAlpha(frame, 305, 415) > 0L);
+                assertTrue(id, driver.isEffectIdle(id, 1900L));
+
+                frame.eraseColor(Color.TRANSPARENT);
+                driver.drawEffect(canvas, id, 80f, 150f, 40f, 1900L, 0f, false);
+                assertTrue(id, rest.sameAs(frame));
+            }
+        } finally {
+            driver.release();
+            rest.recycle();
+            frame.recycle();
+        }
+    }
 
     private static void flushExecutor(Object owner, String fieldName, String execField) throws Exception {
         Field f1 = owner.getClass().getDeclaredField(fieldName);
@@ -180,7 +304,7 @@ public class OktiUiRenderTest {
     }
 
     @Test
-    public void installsAndRendersAllThreePackedThemeZips() throws Exception {
+    public void installsAndRendersAllPackedThemeZips() throws Exception {
         String packedDirPath = System.getProperty("okti.packedThemesDir", "");
         if (packedDirPath.isEmpty()) return;
         File packedDir = new File(packedDirPath);
@@ -192,7 +316,8 @@ public class OktiUiRenderTest {
         String[][] packs = {
                 {"naruto", "theme-naruto-v1.zip"},
                 {"ghibli", "theme-ghibli-v1.zip"},
-                {"hogwarts", "theme-hogwarts-v1.zip"}
+                {"hogwarts", "theme-hogwarts-v1.zip"},
+                {"midnight", "theme-midnight-v2.zip"}
         };
         for (String[] pair : packs) {
             File zip = new File(packedDir, pair[1]);
@@ -212,8 +337,12 @@ public class OktiUiRenderTest {
                 saveViewPng(root, 1280, 720, "okti-theme-" + pair[0] + "-home-1280x720.png");
 
                 // Also verify aura technique rendering BEHIND borderless dock icon + per-technique scale
-                String auraId = "naruto".equals(pair[0]) ? "rasengan"
-                        : ("ghibli".equals(pair[0]) ? "calcifer" : "patronus");
+                String auraId = switch (pair[0]) {
+                    case "naruto" -> "rasengan";
+                    case "ghibli" -> "calcifer";
+                    case "hogwarts" -> "patronus";
+                    default -> installed.defaultTechniqueId;
+                };
                 java.lang.reflect.Method applyTech = MainActivity.class.getDeclaredMethod(
                         "applyTechnique", ua.oktirus.tv.okti.model.Technique.class);
                 applyTech.setAccessible(true);

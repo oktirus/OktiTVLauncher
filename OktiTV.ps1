@@ -4,7 +4,7 @@
     Єдина панель керування Okti TV Launcher: збірка APK, перепакування тем та запуск Android TV емулятора.
 .DESCRIPTION
     Об'єднує збірку Core APK (ASCII staging + unit tests + lint + assembleDebug),
-    перепакування .zip-паків тем (Naruto / Ghibli / Hogwarts) та керування Android TV
+    перепакування .zip-паків тем та керування Android TV
     емулятором (запуск із -gpu host, очищення lock/crash-дампів, user_rotation=0,
     встановлення APK, розгортання тем, зупинка емулятора, підключення до Orca).
 
@@ -16,7 +16,7 @@
       Build        - зібрати APK (тести + lint + debug APK)
       Emulator     - запустити/перевикористати емулятор і відкрити Okti TV
       BuildAndRun  - зібрати APK, встановити в емулятор і запустити Okti TV
-      FullDeploy   - перезапустити емулятор, зібрати APK, встановити APK + 3 теми і запустити
+      FullDeploy   - перезапустити емулятор, зібрати APK, встановити APK і теми та запустити
       PushThemes   - залити й розпакувати .zip-паки тем у запущений емулятор
       PackThemes   - перепакувати .zip-паки тем через tools/pack_theme.py
       StopEmulator - коректно зупинити запущений емулятор
@@ -50,7 +50,7 @@
     Збирає свіжий APK, піднімає або перевикористовує емулятор, встановлює APK і відкриває Okti TV.
 .EXAMPLE
     .\OktiTV.ps1 -Action FullDeploy -GpuMode host
-    Чистий перезапуск емулятора + збірка APK + встановлення APK і всіх 3 тем.
+    Чистий перезапуск емулятора + збірка APK + встановлення APK і всіх локальних тем.
 #>
 [CmdletBinding()]
 param(
@@ -386,7 +386,7 @@ function Invoke-PackThemes {
         throw 'Потрібен Python 3 у PATH для запуску tools/pack_theme.py.'
     }
 
-    Write-Host 'Перепаковую .zip-паки тем (Naruto / Ghibli / Hogwarts)...' -ForegroundColor Cyan
+    Write-Host 'Перепаковую .zip-паки тем...' -ForegroundColor Cyan
     & $pythonCmd.Source $packScript
     if ($LASTEXITCODE -ne 0) {
         throw "pack_theme.py завершився з кодом $LASTEXITCODE."
@@ -700,9 +700,9 @@ function Show-InteractiveMenu {
         Write-Host '  1) Зібрати APK (тести + lint + debug APK)' -ForegroundColor White
         Write-Host '  2) Запустити емулятор і відкрити Okti TV' -ForegroundColor White
         Write-Host '  3) Зібрати APK -> встановити в емулятор -> запустити' -ForegroundColor White
-        Write-Host '  4) Повний деплой (збірка + чистий старт + APK + 3 теми)' -ForegroundColor White
+        Write-Host '  4) Повний деплой (збірка + чистий старт + APK і теми)' -ForegroundColor White
         Write-Host '  5) Залити теми (.zip) у запущений емулятор' -ForegroundColor White
-        Write-Host '  6) Перепакувати .zip-паки тем (Naruto / Ghibli / Hogwarts)' -ForegroundColor White
+        Write-Host '  6) Перепакувати .zip-паки тем' -ForegroundColor White
         Write-Host '  7) Зупинити запущений емулятор' -ForegroundColor White
         Write-Host '  0) Вихід' -ForegroundColor DarkGray
         Write-Host '============================================================' -ForegroundColor DarkCyan

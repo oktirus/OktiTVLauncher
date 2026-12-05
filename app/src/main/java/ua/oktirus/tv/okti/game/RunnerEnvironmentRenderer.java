@@ -25,6 +25,8 @@ final class RunnerEnvironmentRenderer {
     }
 
     private static final int MAX_PARTICLES = 44;
+    private static final float[] SHAFT_MULTS = {1.85f, 1.25f, 0.72f};
+    private static final float[] SHAFT_ALPHAS = {0.28f, 0.42f, 0.55f};
 
     private static final class Particle {
         boolean active;
@@ -87,9 +89,9 @@ final class RunnerEnvironmentRenderer {
         narutoSunbeamGrad = new LinearGradient(0f, 0f, 160f, ground,
                 new int[]{0x38FFE8B0, 0x1CFFD989, 0x00FFD989},
                 new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP);
-        narutoMistGrad = new LinearGradient(0f, ground - 110f, 0f, ground + 10f,
-                new int[]{0x00DCE7CF, 0x1EE1ECCD, 0x3CECDCB6},
-                new float[]{0f, 0.58f, 1f}, Shader.TileMode.CLAMP);
+        narutoMistGrad = new LinearGradient(0f, ground - 110f, 0f, ground - 10f,
+                new int[]{0x00DCE7CF, 0x26E1ECCD, 0x00ECDCB6},
+                new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP);
 
         ghibliHazeGrad = new LinearGradient(0f, ground - 125f, 0f, ground + 12f,
                 new int[]{0x00FFF6D8, 0x1CFFF3CB, 0x30F7EBBE},
@@ -183,19 +185,59 @@ final class RunnerEnvironmentRenderer {
         prevDuck = false;
     }
 
+    static final class NarutoStrips {
+        final Bitmap source;
+        final Bitmap road;
+        final Bitmap fg;
+
+        NarutoStrips(Bitmap source, Bitmap road, Bitmap fg) {
+            this.source = source;
+            this.road = road;
+            this.fg = fg;
+        }
+
+        void recycleOutputs() {
+            if (road != null && !road.isRecycled()) road.recycle();
+            if (fg != null && !fg.isRecycled()) fg.recycle();
+        }
+    }
+
+    boolean needsNarutoStrips() {
+        return style == EnvStyle.NARUTO;
+    }
+
+    /** Safe off-UI-thread pre-builder invoked on ThemeRunnerView.decodeExecutor when bg finishes decoding. */
+    static NarutoStrips buildNarutoStripsOffThread(Bitmap bg) {
+        if (bg == null || bg.isRecycled() || bg.getWidth() < 4 || bg.getHeight() < 4) return null;
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O
+                && bg.getConfig() == Bitmap.Config.HARDWARE) {
+            return null;
+        }
+        Bitmap road = buildSeamlessAnimeStrip(bg, 408f / 540f, 502f / 540f, 1280, 94, 10, 12);
+        Bitmap fg = buildSeamlessAnimeStrip(bg, 480f / 540f, 1.0f, 1280, 60, 16, 0);
+        return new NarutoStrips(bg, road, fg);
+    }
+
+    void commitNarutoStrips(NarutoStrips strips) {
+        if (strips == null) return;
+        if (narutoRoadStrip != null && narutoRoadStrip != strips.road && !narutoRoadStrip.isRecycled()) {
+            narutoRoadStrip.recycle();
+        }
+        if (narutoFgStrip != null && narutoFgStrip != strips.fg && !narutoFgStrip.isRecycled()) {
+            narutoFgStrip.recycle();
+        }
+        narutoStripSource = strips.source;
+        narutoRoadStrip = strips.road;
+        narutoFgStrip = strips.fg;
+    }
+
     /**
-     * Extracts seamless horizontal scrolling anime strips directly from konoha-forest.webp (1280x540):
-     * - Road strip (rows 408..500): the real hand-painted sunlit Konoha dirt trail scrolling at 1.0x
-     * - Foreground strip (rows 482..540): the real hand-painted mossy rocks & bushes scrolling at 1.32x
-     * Uses cosine crossfade across a 160px overlap so tiling is completely invisible and 100% Naruto anime art.
+     * Fallback sync builder only if strips were not pre-built off-thread (e.g. direct unit test draw).
      */
     private void ensureNarutoStrips(Bitmap bg) {
         if (bg == null || bg.isRecycled() || bg == narutoStripSource) return;
-        if (narutoRoadStrip != null && !narutoRoadStrip.isRecycled()) narutoRoadStrip.recycle();
-        if (narutoFgStrip != null && !narutoFgStrip.isRecycled()) narutoFgStrip.recycle();
-        narutoStripSource = bg;
-        narutoRoadStrip = buildSeamlessAnimeStrip(bg, 408f / 540f, 502f / 540f, 1280, 94, 10, 12);
-        narutoFgStrip = buildSeamlessAnimeStrip(bg, 480f / 540f, 1.0f, 1280, 60, 16, 0);
+        NarutoStrips built = buildNarutoStripsOffThread(bg);
+        if (built != null) commitNarutoStrips(built);
     }
 
     private static Bitmap buildSeamlessAnimeStrip(Bitmap src, float y0Frac, float y1Frac,
@@ -725,12 +767,10 @@ final class RunnerEnvironmentRenderer {
 
     private void drawFeatheredLightShaft(Canvas canvas, float topX, float width, float skewX, float ground, float maxAlpha) {
         // 3 nested concentric passes simulate soft volumetric edge falloff without BlurMaskFilter
-        float[] mults = {1.85f, 1.25f, 0.72f};
-        float[] alphas = {0.28f, 0.42f, 0.55f};
         for (int k = 0; k < 3; k++) {
-            float hw = width * 0.5f * mults[k];
+            float hw = width * 0.5f * SHAFT_MULTS[k];
             float botHw = hw * 1.65f;
-            paint.setAlpha((int) (maxAlpha * alphas[k]));
+            paint.setAlpha((int) (maxAlpha * SHAFT_ALPHAS[k]));
             path.reset();
             path.moveTo(topX - hw, 0f);
             path.lineTo(topX + hw, 0f);
@@ -739,6 +779,7 @@ final class RunnerEnvironmentRenderer {
             path.close();
             canvas.drawPath(path, paint);
         }
+        paint.setAlpha(255);
     }
 
     private void drawFeatheredFogPuff(Canvas canvas, float cx, float cy, float rx, float ry, RadialGradient grad) {
@@ -1250,6 +1291,9 @@ final class RunnerEnvironmentRenderer {
         drawForegroundEdgeSilhouettes(canvas, w, h, dist, animTime);
 
         // 5. Subtle cinematic top/bottom vignette
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0xFFFFFFFF);
+        paint.setAlpha(255);
         paint.setShader(topVignetteGrad);
         canvas.drawRect(0f, 0f, w, 58f, paint);
         paint.setShader(bottomVignetteGrad);
