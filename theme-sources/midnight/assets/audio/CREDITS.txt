@@ -5,4 +5,64 @@
 Запис надано Центральним державним аудіовізуальним та електронним архівом.
 Джерело: https://commons.wikimedia.org/wiki/File:Щедрик_(Кречко,_1969).ogg
 Ліцензія запису: CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/
-Оригінальний Ogg включено без змін.
+Вхідний файл shchedryk-choir.ogg. Нормалізовано гучність і перекодовано в Ogg Vorbis.
+
+«Нова радість стала», «Добрий вечір тобі»
+Народні колядки у виконанні дитячого церковного хору «Радуйся».
+Джерело виконавця: https://hor.in.ua/audio/
+https://hor.in.ua/wp-content/uploads/2017/04/04-Nova_radist_stala_0020.mp3
+https://hor.in.ua/wp-content/uploads/2017/04/08-Dobry_vechir_tobi_0001.mp3
+Повні опубліковані файли, нормалізовано гучність і перекодовано у Vorbis.
+Власник проєкту підтвердив дозвіл на поширення цих записів у складі теми Okti TV.
+
+Ще п’ять колядок хору «Радуйся» з того самого офіційного каталогу
+«Святий вечір» — https://hor.in.ua/wp-content/uploads/2017/04/05-Svyatiy_vechir_0011.mp3
+«Ой високо над полями» — https://hor.in.ua/wp-content/uploads/2017/04/09-Oi_visoko_nad_polyami_zirka_zasiyala_0022.mp3
+«Що то за предиво» — https://hor.in.ua/wp-content/uploads/2017/04/10-Sho_to_za_predivo_0016-1.mp3
+«Бог рождається» — https://hor.in.ua/wp-content/uploads/2017/04/14-Bog_rojdayetsya_vsim_tse_treba_ztatu_0023.mp3
+«Небо і земля» — https://hor.in.ua/wp-content/uploads/2017/04/16-Nebo_i_Zemlya_0003.mp3
+Використано повні файли, нормалізовано гучність і перекодовано у Vorbis.
+Власник проєкту підтвердив дозвіл на поширення цих записів у складі теми Okti TV.
+
+«Carol of the Bells» (музика Миколи Леонтовича)
+Chess Valley Male Voice Choir, різдвяний концерт 2023 року.
+https://chessvalleychoir.uk/listen-to-the-choir/
+https://chessvalleychoir.uk/wp-content/uploads/2023/12/j.bells_.mp3
+Повний MP3 з офіційного каталогу хору, 1:42. Власник проєкту підтвердив
+дозвіл на поширення цього запису у складі теми Okti TV.
+
+«Jingle Bells» (Джеймс Лорд П’єрпонт)
+Orchestral Jingle Bells with Vocals — Akashic Records.
+https://www.jamendo.com/track/1164365
+https://mp3l.jamendo.com/?trackid=1164365&format=mp32
+Повний оригінальний MP3 Jamendo, CC BY-NC-ND 3.0.
+https://creativecommons.org/licenses/by-nc-nd/3.0/
+
+«Silent Night» (музика Франца Ксавера Грубера, слова Йозефа Мора)
+Виконує United States Army Chorus, Christmas With The Chorus (2010), трек 18.
+https://commons.wikimedia.org/wiki/File:Silent_Night_(choral).ogg
+Вхідний файл silent-night.ogg — повний запис із Wikimedia Commons, 2:30.
+Commons позначає запис як Public Domain у США. Нормалізовано гучність і
+перекодовано у Vorbis зі збереженням тривалості.
+
+Звуки навігації й підтвердження
+«Striking a bell 15cm large» та «Windchime» — stephan (PDSounds, суспільне надбання).
+https://commons.wikimedia.org/wiki/File:Striking_a_bell_15cm_large.ogg
+https://commons.wikimedia.org/wiki/File:Windchime.ogg
+Вхідні файли bronze-bell.ogg та windchime.ogg. Для переходу взято один
+удар бронзового дзвона, для передзвону до нього додано алюмінієві дзвіночки.
+«The Bells of Santa Claus» — BrianJamesLong, https://freesound.org/people/BrianJamesLong/sounds/330415/
+Вхідний файл santa.ogg — https://cdn.freesound.org/previews/330/330415_3216006-lq.ogg
+Підтвердження взято з цього запису під CC0 — https://creativecommons.org/publicdomain/zero/1.0/
+
+Окремі звуки ефектів
+«Різдвяна зірка» — передзвін для переходу і три злегка зміщені за висотою
+удари з The Bells of Santa Claus (BrianJamesLong, CC0) для підтвердження.
+Вхідний файл 330415.mp3: https://cdn.freesound.org/previews/330/330415_3216006-hq.mp3
+«Хуртовина» — бронзовий дзвіночок із коротким поривом із Wind whooshing through vent (giddster, CC0).
+https://freesound.org/people/giddster/sounds/719561/
+Вхідний файл 719561.mp3: https://cdn.freesound.org/previews/719/719561_1738686-hq.mp3
+«Сани Святого Миколая» — santa - ho ho ho #1.wav (canucklovingbrit, CC0).
+https://freesound.org/people/canucklovingbrit/sounds/110641/
+Вхідний файл 110641.mp3: https://cdn.freesound.org/previews/110/110641_1903175-hq.mp3
+Підтвердження зберігає усі три «хо», запис трохи прискорено.

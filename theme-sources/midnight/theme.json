@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "meta": {
     "id": "midnight",
-    "version": 2,
-    "minCoreVersion": 2,
-    "name": "Опівночі · Новорічне кіно",
-    "subtitle": "Коляда в Карпатах, зимова кінокласика й святкові мелодії",
+    "version": 13,
+    "minCoreVersion": 5,
+    "name": "Українське Різдво",
+    "subtitle": "Коляда, Святвечір, зимова кінокласика й різдвяні мелодії",
     "effectDriver": "builtin",
     "glyphStyle": "minimal"
   },
@@ -45,44 +45,133 @@
     "displayItalicBold": "fonts/NunitoSans.ttf"
   },
   "strings": {
-    "appTitle": "Опівночі",
-    "libraryTitle": "Кіноархів",
+    "appTitle": "Українське Різдво",
+    "libraryTitle": "Святковий архів",
     "librarySubtitle": "Усі застосунки телевізора",
     "scenesTitle": "Зимові сцени",
     "scenesSubtitle": "Українська зима та святкове кіно",
-    "effectsTitle": "Вогники фокусу",
+    "effectsTitle": "Різдвяні ефекти",
     "effectsSubtitle": "Підсвічування обраного застосунку",
     "settingsTitle": "Налаштування",
     "orderTitle": "Порядок обраного",
-    "gameTitle": "Експрес опівночі",
-    "archiveLabel": "Кіноархів",
+    "gameTitle": "Різдвяний забіг",
+    "archiveLabel": "Архів",
     "storePromoHint": "",
-    "brandSubtitle": "НОВОРІЧНЕ КІНО",
+    "brandSubtitle": "КОЛЯДА І ЗИМОВЕ КІНО",
     "dockTitle": "Обране на вечір",
     "archiveSubtitle": "Усі застосунки",
-    "footerSignature": "Опівночі · Новорічне кіно"
+    "footerSignature": "Українське Різдво"
   },
   "defaults": {
-    "sceneId": "koliada",
+    "sceneId": "porih",
     "techniqueId": "midnight_garland",
     "musicId": "shchedryk-choir",
+    "shuffleMusicOnStart": true,
     "highlightSoundId": "bell",
-    "runnerHeroId": "locomotive"
+    "runnerHeroId": "snowman"
   },
   "scenes": [
     {
+      "id": "porih",
+      "title": "Світло на порозі",
+      "subtitle": "Тепле вікно й калина під снігом",
+      "badge": "Українська зима",
+      "accentHex": "#efbd84",
+      "darkText": false,
+      "heroTitle": "Світло<br><em>на порозі.</em>",
+      "heroDesc": "У теплому вікні видно світло, а на снігу лишилися свіжі сліди.",
+      "image": "scenes/scene-porih.webp",
+      "thumb": "scenes/thumb-porih.webp",
+      "particles": "snow",
+      "palette": [
+        "#e0edf7",
+        "#a9c5db"
+      ]
+    },
+    {
+      "id": "sviatvechir",
+      "title": "Святвечір",
+      "subtitle": "Кутя, узвар і дідух при свічці",
+      "badge": "Святвечір",
+      "accentHex": "#e2af71",
+      "darkText": false,
+      "heroTitle": "Вечеря<br><em>при свічці.</em>",
+      "heroDesc": "На лляній скатертині кутя й узвар. Біля вікна жовтіє дідух.",
+      "image": "scenes/scene-sviatvechir.webp",
+      "thumb": "scenes/thumb-sviatvechir.webp",
+      "particles": "none",
+      "palette": [
+        "#e0edf7",
+        "#a9c5db"
+      ]
+    },
+    {
+      "id": "kolyadnyky",
+      "title": "Іде коляда",
+      "subtitle": "Дерев’яна звізда й гурт колядників",
+      "badge": "Коляда",
+      "accentHex": "#f0c379",
+      "darkText": false,
+      "heroTitle": "Іде<br><em>коляда.</em>",
+      "heroDesc": "Гурт колядників із різдвяною звіздою підходить до відчинених дверей.",
+      "image": "scenes/scene-kolyadnyky.webp",
+      "thumb": "scenes/thumb-kolyadnyky.webp",
+      "particles": "snow",
+      "palette": [
+        "#e0edf7",
+        "#a9c5db"
+      ]
+    },
+    {
+      "id": "pavuk",
+      "title": "Солом’яний павук",
+      "subtitle": "Тонка солома й паперові витинанки",
+      "badge": "Різдвяні прикраси",
+      "accentHex": "#e6c59b",
+      "darkText": false,
+      "heroTitle": "Павук<br><em>із соломи.</em>",
+      "heroDesc": "У теплому повітрі солом’яні ромби повільно обертаються біля вікна.",
+      "image": "scenes/scene-pavuk.webp",
+      "thumb": "scenes/thumb-pavuk.webp",
+      "particles": "none",
+      "palette": [
+        "#e0edf7",
+        "#a9c5db"
+      ]
+    },
+    {
+      "id": "vertep",
+      "title": "Вертеп при свічках",
+      "subtitle": "Дерев’яний ляльковий театр",
+      "badge": "Різдвяний вертеп",
+      "accentHex": "#edbd84",
+      "darkText": false,
+      "heroTitle": "Вертеп<br><em>при свічках.</em>",
+      "heroDesc": "На двох ярусах різдвяної скрині оживають маленькі дерев’яні ляльки.",
+      "image": "scenes/scene-vertep.webp",
+      "thumb": "scenes/thumb-vertep.webp",
+      "particles": "none",
+      "palette": [
+        "#e0edf7",
+        "#a9c5db"
+      ]
+    },
+    {
       "id": "koliada",
-      "title": "Коляда в Карпатах",
-      "subtitle": "З різдвяною зіркою до ґражди",
-      "badge": "Гуцульщина",
+      "title": "Зірка на снігу",
+      "subtitle": "З різдвяною зіркою до оселі",
+      "badge": "Коляда",
       "accentHex": "#e8b77b",
       "darkText": false,
-      "heroTitle": "Зірка<br><em>в Карпатах.</em>",
-      "heroDesc": "Крізь тихий сніг колядники йдуть до освітленої ґражди.",
+      "heroTitle": "Зірка<br><em>на снігу.</em>",
+      "heroDesc": "Крізь тихий сніг колядники йдуть до освітленої оселі.",
       "image": "scenes/scene-koliada.webp",
       "thumb": "scenes/thumb-koliada.webp",
       "particles": "snow",
-      "palette": ["#e0edf7", "#a9c5db"]
+      "palette": [
+        "#e0edf7",
+        "#a9c5db"
+      ]
     },
     {
       "id": "home",
@@ -155,8 +244,8 @@
     {
       "id": "dykanka",
       "title": "Ніч перед Різдвом",
-      "subtitle": "Вакула над Диканькою",
-      "badge": "Полтавщина · Кіноказка",
+      "subtitle": "Політ Вакули над засніженими хатами",
+      "badge": "Кіноказка",
       "accentHex": "#e5b489",
       "darkText": false,
       "heroTitle": "Ніч перед<br><em>Різдвом.</em>",
@@ -164,21 +253,27 @@
       "image": "scenes/scene-dykanka.webp",
       "thumb": "scenes/thumb-dykanka.webp",
       "particles": "snow",
-      "palette": ["#e0edf7", "#a9c5db"]
+      "palette": [
+        "#e0edf7",
+        "#a9c5db"
+      ]
     },
     {
       "id": "lviv",
-      "title": "Львів опівночі",
-      "subtitle": "Ялинка перед Оперою",
-      "badge": "Львів · Проспект Свободи",
+      "title": "Міська ялинка",
+      "subtitle": "Зимове світло на площі",
+      "badge": "Зимове місто",
       "accentHex": "#f0bf7c",
       "darkText": false,
-      "heroTitle": "Львів<br><em>опівночі.</em>",
-      "heroDesc": "Вогники ялинки відбиваються в мокрій бруківці перед Оперою.",
+      "heroTitle": "Світло<br><em>на площі.</em>",
+      "heroDesc": "Вогники ялинки відбиваються у бруківці.",
       "image": "scenes/scene-lviv.webp",
       "thumb": "scenes/thumb-lviv.webp",
       "particles": "snow",
-      "palette": ["#ddebf5", "#b2cadd"]
+      "palette": [
+        "#ddebf5",
+        "#b2cadd"
+      ]
     },
     {
       "id": "klaus",
@@ -192,7 +287,10 @@
       "image": "scenes/scene-klaus.webp",
       "thumb": "scenes/thumb-klaus.webp",
       "particles": "snow",
-      "palette": ["#e6edf9", "#a7bfdb"]
+      "palette": [
+        "#e6edf9",
+        "#a7bfdb"
+      ]
     },
     {
       "id": "that-christmas",
@@ -206,7 +304,10 @@
       "image": "scenes/scene-that-christmas.webp",
       "thumb": "scenes/thumb-that-christmas.webp",
       "particles": "snow",
-      "palette": ["#e0edf7", "#a9c5db"]
+      "palette": [
+        "#e0edf7",
+        "#a9c5db"
+      ]
     },
     {
       "id": "elf",
@@ -220,101 +321,349 @@
       "image": "scenes/scene-elf.webp",
       "thumb": "scenes/thumb-elf.webp",
       "particles": "snow",
-      "palette": ["#e1edf6", "#b4c8d9"]
+      "palette": [
+        "#e1edf6",
+        "#b4c8d9"
+      ]
+    },
+    {
+      "id": "last-tram",
+      "title": "Останній трамвай",
+      "subtitle": "Святкові вогники в сніжному вечорі",
+      "badge": "Українська зима",
+      "accentHex": "#efbd84",
+      "darkText": false,
+      "heroTitle": "Останній<br><em>трамвай.</em>",
+      "heroDesc": "Трамвай везе тепле світло крізь сніг.",
+      "image": "scenes/scene-last-tram.webp",
+      "thumb": "scenes/thumb-last-tram.webp",
+      "particles": "snow",
+      "palette": [
+        "#e0edf7",
+        "#a9c5db"
+      ]
+    },
+    {
+      "id": "winter-platform",
+      "title": "Нічна платформа",
+      "subtitle": "Тепле світло на тихій станції",
+      "badge": "Українська зима",
+      "accentHex": "#efbd84",
+      "darkText": false,
+      "heroTitle": "Нічна<br><em>платформа.</em>",
+      "heroDesc": "Тихий перон пам’ятає кроки тих, хто їде додому.",
+      "image": "scenes/scene-winter-platform.webp",
+      "thumb": "scenes/thumb-winter-platform.webp",
+      "particles": "snow",
+      "palette": [
+        "#e0edf7",
+        "#a9c5db"
+      ]
+    },
+    {
+      "id": "frosted-river",
+      "title": "Ялинка зі солом’яними зірками",
+      "subtitle": "Теплі вогники й прикраси ручної роботи",
+      "badge": "Українське Різдво",
+      "accentHex": "#e9bf76",
+      "darkText": false,
+      "heroTitle": "Ялинка<br><em>з солом’яними зірками.</em>",
+      "heroDesc": "Поміж гілками ялини світяться солом’яні зірки й старі скляні прикраси.",
+      "image": "scenes/scene-frosted-river.webp",
+      "thumb": "scenes/thumb-frosted-river.webp",
+      "particles": "none",
+      "palette": [
+        "#e0edf7",
+        "#a9c5db"
+      ]
+    },
+    {
+      "id": "bell-in-fog",
+      "title": "Хода різдвяних зірок",
+      "subtitle": "Колядники з різдвяними звіздами на вечірній площі",
+      "badge": "Українське Різдво",
+      "accentHex": "#f4bd72",
+      "darkText": false,
+      "heroTitle": "Хода<br><em>різдвяних зірок.</em>",
+      "heroDesc": "Колядники йдуть засніженою площею, здіймаючи над собою розмальовані звізди.",
+      "image": "scenes/scene-bell-in-fog.webp",
+      "thumb": "scenes/thumb-bell-in-fog.webp",
+      "particles": "snow",
+      "palette": [
+        "#e0edf7",
+        "#a9c5db"
+      ]
+    },
+    {
+      "id": "winter-letter",
+      "title": "Лист Миколаєві",
+      "subtitle": "Конверт і старі листівки під лампою",
+      "badge": "Українська зима",
+      "accentHex": "#efbd84",
+      "darkText": false,
+      "heroTitle": "Лист<br><em>Миколаєві.</em>",
+      "heroDesc": "Конверт чекає на підвіконні, поки в домі всі заснуть.",
+      "image": "scenes/scene-winter-letter.webp",
+      "thumb": "scenes/thumb-winter-letter.webp",
+      "particles": "snow",
+      "palette": [
+        "#e0edf7",
+        "#a9c5db"
+      ]
+    },
+    {
+      "id": "glass-workshop",
+      "title": "Майстерня прикрас",
+      "subtitle": "Розписане скло під настільною лампою",
+      "badge": "Українська зима",
+      "accentHex": "#efbd84",
+      "darkText": false,
+      "heroTitle": "Майстерня<br><em>прикрас.</em>",
+      "heroDesc": "Під лампою на тонкому склі висихають намальовані сніжинки.",
+      "image": "scenes/scene-glass-workshop.webp",
+      "thumb": "scenes/thumb-glass-workshop.webp",
+      "particles": "snow",
+      "palette": [
+        "#e0edf7",
+        "#a9c5db"
+      ]
+    },
+    {
+      "id": "honey-mykolai",
+      "title": "Медові миколайчики",
+      "subtitle": "Печиво з глазур’ю та медом",
+      "badge": "Українська зима",
+      "accentHex": "#efbd84",
+      "darkText": false,
+      "heroTitle": "Медові<br><em>миколайчики.</em>",
+      "heroDesc": "Від печива пахне медом, а візерунки ще трохи липнуть до пальців.",
+      "image": "scenes/scene-honey-mykolai.webp",
+      "thumb": "scenes/thumb-honey-mykolai.webp",
+      "particles": "snow",
+      "palette": [
+        "#e0edf7",
+        "#a9c5db"
+      ]
+    },
+    {
+      "id": "snow-market",
+      "title": "Ярмарок під снігом",
+      "subtitle": "Теплі ятки в морозному повітрі",
+      "badge": "Українська зима",
+      "accentHex": "#efbd84",
+      "darkText": false,
+      "heroTitle": "Ярмарок<br><em>під снігом.</em>",
+      "heroDesc": "Ліхтарі над ятками відбиваються в мокрій бруківці.",
+      "image": "scenes/scene-snow-market.webp",
+      "thumb": "scenes/thumb-snow-market.webp",
+      "particles": "snow",
+      "palette": [
+        "#e0edf7",
+        "#a9c5db"
+      ]
+    },
+    {
+      "id": "winter-windows",
+      "title": "Світло у вікнах",
+      "subtitle": "Різдвяний вечір у міському дворі",
+      "badge": "Українська зима",
+      "accentHex": "#b8d8ef",
+      "darkText": false,
+      "heroTitle": "Світло<br><em>у вікнах.</em>",
+      "heroDesc": "У засніженому дворі вже видно першу ялинку у вікні.",
+      "image": "scenes/scene-winter-windows.webp",
+      "thumb": "scenes/thumb-winter-windows.webp",
+      "particles": "snow",
+      "palette": [
+        "#e0edf7",
+        "#a9c5db"
+      ]
+    },
+    {
+      "id": "carols-across-field",
+      "title": "Коляда через поле",
+      "subtitle": "Звізда між далекими вікнами",
+      "badge": "Українська зима",
+      "accentHex": "#b8d8ef",
+      "darkText": false,
+      "heroTitle": "Коляда<br><em>через поле.</em>",
+      "heroDesc": "Звізда на держаку світить колядникам через поле.",
+      "image": "scenes/scene-carols-across-field.webp",
+      "thumb": "scenes/thumb-carols-across-field.webp",
+      "particles": "snow",
+      "palette": [
+        "#e0edf7",
+        "#a9c5db"
+      ]
     }
   ],
   "quotes": {
+    "porih": {
+      "id": "midnight_porih",
+      "author": "Українське Різдво",
+      "text": "У теплому вікні видно світло, а на снігу лишилися свіжі сліди."
+    },
+    "sviatvechir": {
+      "id": "midnight_sviatvechir",
+      "author": "Українське Різдво",
+      "text": "На лляній скатертині кутя й узвар. Біля вікна жовтіє дідух."
+    },
+    "kolyadnyky": {
+      "id": "midnight_kolyadnyky",
+      "author": "Українське Різдво",
+      "text": "Гурт колядників із різдвяною звіздою підходить до відчинених дверей."
+    },
+    "pavuk": {
+      "id": "midnight_pavuk",
+      "author": "Українське Різдво",
+      "text": "У теплому повітрі солом’яні ромби повільно обертаються біля вікна."
+    },
+    "vertep": {
+      "id": "midnight_vertep",
+      "author": "Українське Різдво",
+      "text": "На двох ярусах різдвяної скрині оживають маленькі дерев’яні ляльки."
+    },
     "koliada": {
       "id": "midnight_koliada",
-      "author": "Опівночі",
-      "text": "Колядники несуть зірку засніженою стежкою. Біля ґражди на них уже чекають."
+      "author": "Українське Різдво",
+      "text": "Колядники несуть зірку засніженою стежкою. У теплій оселі на них уже чекають."
     },
     "home": {
       "id": "midnight_home",
-      "author": "Опівночі",
+      "author": "Українське Різдво",
       "text": "Сніг засипає сходи, а у вікні Маккалістерів усе ще горить світло."
     },
     "snowman": {
       "id": "midnight_snowman",
-      "author": "Опівночі",
+      "author": "Українське Різдво",
       "text": "Зелений шарф майорить над дахами. Внизу ще не згасли вікна."
     },
     "train": {
       "id": "midnight_train",
-      "author": "Опівночі",
+      "author": "Українське Різдво",
       "text": "Пара вкриває перон. Провідник чекає біля освітлених дверей вагона."
     },
     "carol": {
       "id": "midnight_carol",
-      "author": "Опівночі",
+      "author": "Українське Різдво",
       "text": "Скрудж зупиняється біля теплої вітрини. Цього разу він іде з подарунком."
     },
     "dykanka": {
       "id": "midnight_dykanka",
-      "author": "Опівночі",
+      "author": "Українське Різдво",
       "text": "Над засніженими хатами Вакула пролітає повз місяць."
     },
     "lviv": {
       "id": "midnight_lviv",
-      "author": "Опівночі",
-      "text": "Вогники ялинки відбиваються в мокрій бруківці перед Оперою."
+      "author": "Українське Різдво",
+      "text": "Вогники ялинки відбиваються у бруківці."
     },
     "klaus": {
       "id": "midnight_klaus",
-      "author": "Опівночі",
+      "author": "Українське Різдво",
       "text": "Під лампою на верстаку чекає дерев’яна карусель."
     },
     "that-christmas": {
       "id": "midnight_that_christmas",
-      "author": "Опівночі",
+      "author": "Українське Різдво",
       "text": "Хуртовина стихає, і над засніженою затокою видно світло маяка."
     },
     "elf": {
       "id": "midnight_elf",
-      "author": "Опівночі",
+      "author": "Українське Різдво",
       "text": "Бадді вішає останню паперову сніжинку над містом з іграшок."
+    },
+    "last-tram": {
+      "id": "midnight_last-tram",
+      "author": "Українське Різдво",
+      "text": "Трамвай везе тепле світло крізь сніг."
+    },
+    "winter-platform": {
+      "id": "midnight_winter-platform",
+      "author": "Українське Різдво",
+      "text": "Тихий перон пам’ятає кроки тих, хто їде додому."
+    },
+    "frosted-river": {
+      "id": "midnight_frosted-river",
+      "author": "Українське Різдво",
+      "text": "У кожної солом’яної зірки на ялинці своя історія."
+    },
+    "bell-in-fog": {
+      "id": "midnight_bell-in-fog",
+      "author": "Українське Різдво",
+      "text": "Над засніженою площею пливуть звізди й лунає коляда."
+    },
+    "winter-letter": {
+      "id": "midnight_winter-letter",
+      "author": "Українське Різдво",
+      "text": "Конверт чекає на підвіконні, поки в домі всі заснуть."
+    },
+    "glass-workshop": {
+      "id": "midnight_glass-workshop",
+      "author": "Українське Різдво",
+      "text": "Під лампою на тонкому склі висихають намальовані сніжинки."
+    },
+    "honey-mykolai": {
+      "id": "midnight_honey-mykolai",
+      "author": "Українське Різдво",
+      "text": "Від печива пахне медом, а візерунки ще трохи липнуть до пальців."
+    },
+    "snow-market": {
+      "id": "midnight_snow-market",
+      "author": "Українське Різдво",
+      "text": "Ліхтарі над ятками відбиваються в мокрій бруківці."
+    },
+    "winter-windows": {
+      "id": "midnight_winter-windows",
+      "author": "Українське Різдво",
+      "text": "У засніженому дворі вже видно першу ялинку у вікні."
+    },
+    "carols-across-field": {
+      "id": "midnight_carols-across-field",
+      "author": "Українське Різдво",
+      "text": "Звізда на держаку світить колядникам через поле."
     }
   },
   "techniques": [
     {
+      "id": "midnight_garland",
+      "name": "Різдвяна гірлянда",
+      "subtitle": "Ялиновий вінок із вплетеними вогниками",
+      "accentHex": "#ffc56e",
+      "mode": "midnight_garland",
+      "description": "Вінок підстрибує й обертається в повітрі. Після посадки за новою іконкою вогники на ньому запалюються знизу вгору."
+    },
+    {
       "id": "christmas_star",
       "name": "Різдвяна зірка",
-      "subtitle": "Вітражна колядницька звізда",
+      "subtitle": "Золота комета на орбіті",
       "accentHex": "#ffe299",
       "mode": "christmas_star",
-      "description": "Восьмипроменева звізда перелітає між іконками й залишає золоті іскри."
+      "description": "Зірка кружляє на передньому плані і лишає хвіст із золотих кометних іскор."
     },
     {
       "id": "midnight_express",
-      "name": "Іграшковий експрес",
-      "subtitle": "Паровоз із теплим ліхтарем",
+      "name": "Сани Святого Миколая",
+      "subtitle": "Золоті полози, подарунки та сніговий слід",
       "accentHex": "#ffce8c",
       "mode": "midnight_express",
-      "description": "Паровоз їде за стрілкою, обертає колеса й залишає клуби пари."
+      "description": "Миколай у санях плавно ковзає короткою дугою й зупиняється над вибраною іконкою."
     },
     {
-      "id": "midnight_garland",
-      "name": "Гірлянда опівночі",
-      "subtitle": "Різнокольорові лампочки",
-      "accentHex": "#ffc56e",
-      "mode": "midnight_garland",
-      "description": "Вогники перебігають між іконками, а золота лампочка гойдається біля вибраної."
+      "id": "christmas_blizzard",
+      "name": "Хуртовина",
+      "subtitle": "Вихор снігу й крижаного пилу",
+      "accentHex": "#afdcff",
+      "mode": "christmas_blizzard",
+      "description": "Порив вітру переносить заметіль між застосунками. Крижані струмені й сніжинки закручуються позаду вибраної іконки."
     },
     {
-      "id": "midnight_snow_globe",
-      "name": "Скляна ялинкова куля",
-      "subtitle": "Сніг навколо теплої хатинки",
-      "accentHex": "#abdfff",
-      "mode": "midnight_snow_globe",
-      "description": "Куля перекочується, а сніг усередині здіймається й поступово осідає."
-    },
-    {
-      "id": "midnight_party_popper",
-      "name": "Новорічна хлопавка",
-      "subtitle": "Серпантин і кольорові конфеті",
-      "accentHex": "#ffbd79",
-      "mode": "midnight_party_popper",
-      "description": "Золотий серпантин розкручується в польоті й розсипає конфеті біля іконки."
+      "id": "christmas_pavuk",
+      "name": "Солом’яний павук",
+      "subtitle": "Різдвяна прикраса з жита",
+      "accentHex": "#ecd097",
+      "mode": "christmas_pavuk",
+      "description": "Солом’яні ромби пливуть до іконки, обертаються і тихо гойдаються."
     },
     {
       "id": "amber_pulse",
@@ -336,34 +685,69 @@
   "musicTracks": [
     {
       "id": "shchedryk-choir",
-      "title": "Щедрик · Закарпатський хор (1969)",
+      "title": "Щедрик · український хор, 1969",
       "asset": "audio/shchedryk-choir.ogg"
     },
     {
-      "id": "shchedryk",
-      "title": "Щедрик · дзвони й фортепіано",
-      "asset": "audio/shchedryk.ogg"
+      "id": "nova-radist",
+      "title": "Нова радість стала · хор «Радуйся»",
+      "asset": "audio/nova-radist.ogg"
+    },
+    {
+      "id": "dobryi-vechir",
+      "title": "Добрий вечір тобі · хор «Радуйся»",
+      "asset": "audio/dobryi-vechir.ogg"
+    },
+    {
+      "id": "sviatyi-vechir",
+      "title": "Святий вечір · хор «Радуйся»",
+      "asset": "audio/sviatyi-vechir.ogg"
+    },
+    {
+      "id": "oi-vysoko",
+      "title": "Ой високо над полями · хор «Радуйся»",
+      "asset": "audio/oi-vysoko.ogg"
+    },
+    {
+      "id": "shcho-to-za-predivo",
+      "title": "Що то за предиво · хор «Радуйся»",
+      "asset": "audio/shcho-to-za-predivo.ogg"
+    },
+    {
+      "id": "boh-rozhdaietsia",
+      "title": "Бог рождається · хор «Радуйся»",
+      "asset": "audio/boh-rozhdaietsia.ogg"
+    },
+    {
+      "id": "nebo-i-zemlia",
+      "title": "Небо і земля · хор «Радуйся»",
+      "asset": "audio/nebo-i-zemlia.ogg"
+    },
+    {
+      "id": "carol-of-the-bells",
+      "title": "Carol of the Bells · Chess Valley Male Voice Choir, 2023",
+      "asset": "audio/carol-of-the-bells.mp3"
     },
     {
       "id": "jingle-bells",
-      "title": "Jingle Bells · зимовий передзвін",
-      "asset": "audio/jingle-bells.ogg"
+      "title": "Jingle Bells · Akashic Records",
+      "asset": "audio/jingle-bells.mp3"
     },
     {
-      "id": "auld-lang-syne",
-      "title": "Auld Lang Syne · після опівночі",
-      "asset": "audio/auld-lang-syne.ogg"
+      "id": "silent-night",
+      "title": "Silent Night · United States Army Chorus",
+      "asset": "audio/silent-night.ogg"
     }
   ],
   "highlightSounds": [
     {
       "id": "bell",
-      "title": "Срібний дзвіночок",
+      "title": "Малий дзвіночок",
       "asset": "audio/focus.wav"
     },
     {
       "id": "chime",
-      "title": "Зимовий передзвін",
+      "title": "Передзвін дзвіночків",
       "asset": "audio/chime.wav"
     }
   ],
@@ -372,13 +756,13 @@
     "uiFocusFallback": "audio/focus.wav"
   },
   "runner": {
-    "title": "Експрес опівночі",
-    "readyTitle": "Останній рейс",
+    "title": "Різдвяний забіг",
+    "readyTitle": "Зимова стежка",
     "readyDesc": "Перестрибуйте подарунки й ліхтарі.\nПригинайтеся під дзвіночками.",
-    "readyCta": "OK · Вирушити",
+    "readyCta": "OK · Почати забіг",
     "pauseTitle": "Зупинка в дорозі",
-    "overTitle": "Рейс завершено",
-    "footerHint": "↑ / OK — стрибок   •   ↓ — підкат   •   ←/→ — герой   •   Back — вихід",
+    "overTitle": "Забіг завершено",
+    "footerHint": "↑ / OK — стрибок   •   ↓ — присісти   •   ←/→ — герой   •   Back — вихід",
     "backdropAsset": "game/backdrop.webp",
     "backdropScrollFactor": 0.3,
     "groundAsset": "game/ground.webp",
@@ -389,36 +773,25 @@
     "dustColor": "#a9c5db",
     "heroes": [
       {
-        "id": "locomotive",
-        "name": "Іграшковий експрес",
-        "shortName": "Експрес",
-        "motto": "Навіть іграшковий потяг поспішає на останній рейс.",
-        "width": 68,
-        "height": 48,
-        "cadence": 8.2,
-        "hopStyle": "sine",
-        "hopAmplitude": 3,
-        "shadowWidth": 32,
-        "spriteFormat": "pair_2",
-        "idleAsset": "game/locomotive-idle.webp",
-        "jumpAsset": "game/locomotive-jump.webp",
-        "primaryColor": "#a83336",
-        "accentColor": "#ebbf81"
-      },
-      {
         "id": "snowman",
         "name": "Сніговик",
         "shortName": "Сніговик",
         "motto": "Шарф летить за ним крізь засніжену долину.",
         "width": 54,
         "height": 58,
-        "cadence": 8.2,
+        "cadence": 10.8,
         "hopStyle": "sine",
-        "hopAmplitude": 3,
+        "hopAmplitude": 3.5,
         "shadowWidth": 32,
-        "spriteFormat": "pair_2",
-        "idleAsset": "game/snowman-idle.webp",
-        "jumpAsset": "game/snowman-jump.webp",
+        "spriteFormat": "grid_4x2",
+        "animatedJump": true,
+        "motionAsset": "game/snowman-motion.webp",
+        "slideAsset": "game/snowman-crouch.webp",
+        "drawW": 101,
+        "drawH": 101,
+        "slideDrawW": 101,
+        "slideDrawH": 91,
+        "baselineRatio": 0.95454545,
         "primaryColor": "#edf2e9",
         "accentColor": "#ebbf81"
       },
@@ -429,13 +802,19 @@
         "motto": "Подарунки краще обминати, ніж красти.",
         "width": 55,
         "height": 66,
-        "cadence": 8.2,
+        "cadence": 12,
         "hopStyle": "sine",
-        "hopAmplitude": 3,
+        "hopAmplitude": 2.2,
         "shadowWidth": 32,
-        "spriteFormat": "pair_2",
-        "idleAsset": "game/grinch-idle.webp",
-        "jumpAsset": "game/grinch-jump.webp",
+        "spriteFormat": "grid_4x2",
+        "animatedJump": true,
+        "motionAsset": "game/grinch-motion.webp",
+        "slideAsset": "game/grinch-crouch.webp",
+        "drawW": 113,
+        "drawH": 113,
+        "slideDrawW": 113,
+        "slideDrawH": 99,
+        "baselineRatio": 0.95454545,
         "primaryColor": "#81a96a",
         "accentColor": "#ebbf81"
       }
