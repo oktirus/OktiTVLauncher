@@ -108,7 +108,8 @@ public final class ThemeParser {
                 id, version, minCoreVersion, name, subtitle, effectDriver, glyphStyle, brandLogoAsset,
                 palette, strings,
                 uiReg, uiBold, dispReg, dispBold, dispItalicBold,
-                defScene, defTech, defMusic, defSound, defHero,
+                defScene, defTech, defMusic, defaults != null && defaults.optBoolean("shuffleMusicOnStart"),
+                defSound, defHero,
                 uiConfirm, uiFocusFallback,
                 scenes, quotes, techniques, musicTracks, highlightSounds, runnerConfig
         );

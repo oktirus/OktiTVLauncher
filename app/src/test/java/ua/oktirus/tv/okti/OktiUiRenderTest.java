@@ -21,26 +21,39 @@ import org.robolectric.shadows.ShadowChoreographer;
 
 import ua.oktirus.tv.okti.effects.FocusEffectDriver;
 import ua.oktirus.tv.okti.effects.FocusEffectRegistry;
+import ua.oktirus.tv.okti.game.RunnerPhysics;
 import ua.oktirus.tv.okti.model.CatalogData;
 import ua.oktirus.tv.okti.panels.ThemeStorePanel;
 import ua.oktirus.tv.okti.store.ThemeCatalogEntry;
 import ua.oktirus.tv.okti.store.ThemeInstaller;
 import ua.oktirus.tv.okti.theme.ThemeDescriptor;
 import ua.oktirus.tv.okti.theme.ThemeManager;
+import ua.oktirus.tv.okti.theme.ThemeParser;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 
 import static org.junit.Assert.*;
+import static org.junit.Assume.assumeFalse;
 
-/** Software Skia rendering of Okti TV across Builtin, Theme Store, Unified Runner, and all 3 packed ZIP themes. */
+/** Software Skia rendering of Core and, when supplied, external theme packs. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, qualifiers = "w1280dp-h720dp-land-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -48,43 +61,93 @@ import static org.junit.Assert.*;
 public class OktiUiRenderTest {
 
     @Test
-    public void midnightGarlandLightsFollowFocusDirection() {
+    public void midnightGarlandRetargetsInFlightAndSettlesWithReducedMotionSupport() {
         Context context = RuntimeEnvironment.getApplication();
         FocusEffectDriver driver = FocusEffectRegistry.create(context, "builtin", null);
         String effect = "midnight_garland";
-        Bitmap frame = Bitmap.createBitmap(440, 220, Bitmap.Config.ARGB_8888);
+        Bitmap frame = Bitmap.createBitmap(440, 340, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(frame);
         try {
             assertTrue(driver.isElevatedAboveDock(effect));
+            assertTrue(driver.allowsLongDockHop(effect));
             assertTrue(driver.isEffectIdle(effect, 2000L));
 
-            float duration = FocusEffectDriver.TRAIL_DURATION_SECONDS;
-            driver.drawTrail(canvas, effect, 80f, 150f, 360f, 150f, 44f, duration * 0.81f, 0.1);
-            assertTrue(glowAlpha(frame, 80, 220) > glowAlpha(frame, 220, 360));
+            driver.drawEffect(canvas, effect, 80f, 240f, 44f, 0L, 0f, true);
+            driver.hopMascotTo(effect, 360f, 240f, 44f, 100L);
+            assertFalse(driver.isEffectIdle(effect, 305L));
+
+            long midflight = 425L;
+            driver.drawEffect(canvas, effect, 360f, 240f, 44f, midflight, 0f, true);
+            assertEquals(0L, glowAlpha(frame, 0, 440));
+            driver.drawUnderlay(canvas, effect, 360f, 240f, 44f);
+            assertTrue(glowAlpha(frame, 170, 280) > 0);
+            assertEquals(0L, glowAlpha(frame, 325, 440));
+            assertTrue(glowAlpha(frame, 170, 280, 145) > 0);
+            assertEquals(0, brightBulbPixels(frame));
+
+            Bitmap airborne = frame.copy(Bitmap.Config.ARGB_8888, false);
+            try {
+                driver.hopMascotTo(effect, 115f, 240f, 44f, midflight);
+                frame.eraseColor(Color.TRANSPARENT);
+                driver.drawEffect(canvas, effect, 115f, 240f, 44f, midflight, 0f, true);
+                driver.drawUnderlay(canvas, effect, 115f, 240f, 44f);
+                assertTrue(airborne.sameAs(frame));
+            } finally {
+                airborne.recycle();
+            }
 
             frame.eraseColor(Color.TRANSPARENT);
-            driver.drawTrail(canvas, effect, 80f, 150f, 360f, 150f, 44f, duration * 0.43f, 0.26);
-            assertTrue(glowAlpha(frame, 80, 220) < glowAlpha(frame, 220, 360));
-
-            frame.eraseColor(Color.TRANSPARENT);
-            driver.drawTrail(canvas, effect, 360f, 150f, 80f, 150f, 44f, duration * 0.81f, 0.1);
-            assertTrue(glowAlpha(frame, 80, 220) < glowAlpha(frame, 220, 360));
-
-            frame.eraseColor(Color.TRANSPARENT);
-            driver.drawUnderlay(canvas, effect, 170f, 150f, 44f);
-            assertTrue(Color.alpha(frame.getPixel(170, 99)) > 0);
-            assertEquals(0, Color.alpha(frame.getPixel(170, 150)));
-            driver.drawEffect(canvas, effect, 170f, 150f, 44f, 0L, 0f, false);
-            assertTrue(Color.alpha(frame.getPixel(210, 107)) > 0);
+            assertTrue(driver.isEffectIdle(effect, 1600L));
+            driver.drawEffect(canvas, effect, 115f, 240f, 44f, 1600L, 0f, true);
+            assertEquals(0L, glowAlpha(frame, 0, 440));
+            driver.drawUnderlay(canvas, effect, 115f, 240f, 44f);
+            Bitmap settled = frame.copy(Bitmap.Config.ARGB_8888, false);
+            try {
+                assertTrue(glowAlpha(frame, 45, 170) > 0);
+                assertEquals(0L, glowAlpha(frame, 210, 440));
+                assertEquals(0, Color.alpha(frame.getPixel(115, 240)));
+                assertTrue(brightBulbPixels(frame) > 0);
+                driver.hopMascotTo(effect, 395f, 240f, 44f, 1700L);
+                frame.eraseColor(Color.TRANSPARENT);
+                driver.drawEffect(canvas, effect, 395f, 240f, 44f, 2350L, 0f, true);
+                driver.drawUnderlay(canvas, effect, 395f, 240f, 44f);
+                assertTrue(glowAlpha(frame, 330, 440) > 0);
+                assertEquals(0, brightBulbPixels(frame));
+                frame.eraseColor(Color.TRANSPARENT);
+                driver.drawEffect(canvas, effect, 395f, 240f, 44f, 2510L, 0f, true);
+                driver.drawUnderlay(canvas, effect, 395f, 240f, 44f);
+                assertTrue(brightBulbPixels(frame) > 0);
+                frame.eraseColor(Color.TRANSPARENT);
+                driver.drawEffect(canvas, effect, 115f, 240f, 44f, 2520L, 1f, false);
+                driver.drawUnderlay(canvas, effect, 115f, 240f, 44f);
+                assertTrue(settled.sameAs(frame));
+            } finally {
+                settled.recycle();
+            }
         } finally {
             frame.recycle();
             driver.release();
         }
     }
 
+    private static int brightBulbPixels(Bitmap frame) {
+        int count = 0;
+        for (int y = 0; y < frame.getHeight(); y++) {
+            for (int x = 0; x < frame.getWidth(); x++) {
+                int pixel = frame.getPixel(x, y);
+                if (Color.alpha(pixel) > 100 && Color.red(pixel) > 245 && Color.green(pixel) > 180) count++;
+            }
+        }
+        return count;
+    }
+
     private static long glowAlpha(Bitmap frame, int left, int right) {
+        return glowAlpha(frame, left, right, frame.getHeight());
+    }
+
+    private static long glowAlpha(Bitmap frame, int left, int right, int bottom) {
         long sum = 0;
-        for (int y = 70; y < 150; y++) {
+        for (int y = 0; y < bottom; y++) {
             for (int x = left; x < right; x++) {
                 sum += Color.alpha(frame.getPixel(x, y));
             }
@@ -93,69 +156,82 @@ public class OktiUiRenderTest {
     }
 
     @Test
-    public void christmasStarRetargetsFromItsCurrentArcPosition() {
+    public void christmasStarStaysInFrontOfTheIconAndRetargetsFromItsCurrentArcPosition() {
         FocusEffectDriver driver = FocusEffectRegistry.create(
                 RuntimeEnvironment.getApplication(), "builtin", null);
         String effect = "christmas_star";
         Bitmap frame = Bitmap.createBitmap(440, 240, Bitmap.Config.ARGB_8888);
+        Bitmap midflight = Bitmap.createBitmap(440, 240, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(frame);
         try {
             assertTrue(driver.isElevatedAboveDock(effect));
             assertTrue(driver.allowsLongDockHop(effect));
+            assertFalse(driver.hasAnimatedUnderlay(effect));
+            driver.drawUnderlay(canvas, effect, 80f, 150f, 40f);
+            assertTrue(Color.alpha(frame.getPixel(80, 89)) < 255);
             driver.drawEffect(canvas, effect, 80f, 150f, 40f, 0L, 0f, true);
-            assertEquals(255, Color.alpha(frame.getPixel(111, 111)));
+            assertEquals(255, Color.alpha(frame.getPixel(80, 89)));
 
             driver.hopMascotTo(effect, 260f, 150f, 40f, 100L);
             frame.eraseColor(Color.TRANSPARENT);
-            driver.drawEffect(canvas, effect, 260f, 150f, 40f, 297L, 0f, true);
-            assertEquals(255, Color.alpha(frame.getPixel(201, 85)));
-            assertEquals(0, Color.alpha(frame.getPixel(291, 111)));
+            driver.drawEffect(canvas, effect, 260f, 150f, 40f, 529L, 0f, true);
+            driver.drawUnderlay(canvas, effect, 260f, 150f, 40f);
+            assertTrue(glowAlpha(frame, 150, 300) > 0L);
+            new Canvas(midflight).drawBitmap(frame, 0f, 0f, null);
 
-            driver.hopMascotTo(effect, 330f, 150f, 40f, 297L);
+            driver.hopMascotTo(effect, 330f, 150f, 40f, 529L);
             frame.eraseColor(Color.TRANSPARENT);
-            driver.drawEffect(canvas, effect, 330f, 150f, 40f, 297L, 0f, true);
-            assertEquals(255, Color.alpha(frame.getPixel(201, 85)));
+            driver.drawEffect(canvas, effect, 330f, 150f, 40f, 529L, 0f, true);
+            driver.drawUnderlay(canvas, effect, 260f, 150f, 40f);
+            assertTrue(midflight.sameAs(frame));
 
             frame.eraseColor(Color.TRANSPARENT);
-            driver.drawEffect(canvas, effect, 330f, 150f, 40f, 720L, 0f, true);
-            assertEquals(255, Color.alpha(frame.getPixel(361, 111)));
-            assertEquals(0, Color.alpha(frame.getPixel(201, 85)));
+            driver.drawEffect(canvas, effect, 330f, 150f, 40f, 2700L, 0f, true);
+            assertTrue(glowAlpha(frame, 315, 440) > 0L);
+            driver.drawUnderlay(canvas, effect, 330f, 150f, 40f);
+            assertTrue(glowAlpha(frame, 315, 440) > 0L);
+            assertEquals(0L, glowAlpha(frame, 60, 150));
+            assertFalse(driver.isEffectIdle(effect, 2700L));
 
             driver.resetMascotState();
             frame.eraseColor(Color.TRANSPARENT);
             driver.drawEffect(canvas, effect, 80f, 150f, 40f, 800L, 1f, false);
-            assertEquals(255, Color.alpha(frame.getPixel(111, 111)));
-            assertEquals(0, Color.alpha(frame.getPixel(361, 111)));
+            driver.drawUnderlay(canvas, effect, 80f, 150f, 40f);
+            assertEquals(255, Color.alpha(frame.getPixel(80, 104)));
+            assertEquals(0, Color.alpha(frame.getPixel(330, 104)));
         } finally {
             driver.release();
             frame.recycle();
+            midflight.recycle();
         }
     }
 
     @Test
-    public void festivePropsCrossTheDockAndFinishTheirArrivalAnimation() {
+    public void festivePropsCrossTheDockAndKeepTheirOwnIdleBehavior() {
         FocusEffectDriver driver = FocusEffectRegistry.create(
                 RuntimeEnvironment.getApplication(), "builtin", null);
         Bitmap rest = Bitmap.createBitmap(440, 240, Bitmap.Config.ARGB_8888);
         Bitmap frame = Bitmap.createBitmap(440, 240, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(frame);
         try {
-            for (String id : new String[]{"midnight_express", "midnight_snow_globe", "midnight_party_popper"}) {
+            for (String id : new String[]{"midnight_express", "christmas_pavuk"}) {
                 driver.resetMascotState();
                 rest.eraseColor(Color.TRANSPARENT);
-                driver.drawEffect(new Canvas(rest), id, 80f, 150f, 40f, 0L, 0f, true);
+                driver.drawEffect(new Canvas(rest), id, 80f, 150f, 40f, 0L, 0f, false);
                 assertTrue(id, driver.isElevatedAboveDock(id));
                 assertTrue(id, glowAlpha(rest, 70, 170) > 0L);
 
+                driver.drawEffect(canvas, id, 80f, 150f, 40f, 0L, 0f, true);
                 driver.hopMascotTo(id, 320f, 150f, 40f, 100L);
                 frame.eraseColor(Color.TRANSPARENT);
-                driver.drawEffect(canvas, id, 320f, 150f, 40f, 310L, 0f, true);
+                long midflight = "midnight_express".equals(id) ? 380L : 250L;
+                driver.drawEffect(canvas, id, 320f, 150f, 40f, midflight, 0f, true);
                 assertTrue(id, glowAlpha(frame, 170, 265) > 0L);
                 assertEquals(id, 0L, glowAlpha(frame, 305, 415));
-                assertFalse(id, driver.isEffectIdle(id, 310L));
+                assertFalse(id, driver.isEffectIdle(id, midflight));
 
                 frame.eraseColor(Color.TRANSPARENT);
-                driver.drawEffect(canvas, id, 320f, 150f, 40f, 650L, 0f, true);
+                driver.drawEffect(canvas, id, 320f, 150f, 40f, 1150L, 0f, true);
                 assertTrue(id, glowAlpha(frame, 305, 415) > 0L);
                 assertTrue(id, driver.isEffectIdle(id, 1900L));
 
@@ -168,6 +244,37 @@ public class OktiUiRenderTest {
             rest.recycle();
             frame.recycle();
         }
+    }
+
+    @Test
+    public void blizzardTravelsBehindTheDockAndIsStableWithReducedMotion() {
+        FocusEffectDriver driver = FocusEffectRegistry.create(
+                RuntimeEnvironment.getApplication(), "builtin", null);
+        Bitmap resting = Bitmap.createBitmap(440, 240, Bitmap.Config.ARGB_8888);
+        Bitmap moving = Bitmap.createBitmap(440, 240, Bitmap.Config.ARGB_8888);
+        String id = "christmas_blizzard";
+        try {
+            assertFalse(driver.isElevatedAboveDock(id));
+            assertTrue(driver.usesFocusTrail(id));
+            driver.drawEffect(new Canvas(resting), id, 320f, 150f, 40f, 100L, 0.9f, false);
+            driver.drawEffect(new Canvas(moving), id, 320f, 150f, 40f, 810L, 0f, false);
+            assertTrue(resting.sameAs(moving));
+            moving.eraseColor(Color.TRANSPARENT);
+            driver.drawTrail(new Canvas(moving), id, 80f, 150f, 320f, 150f, 40f, 0.30f, 1.0);
+            assertTrue(glowAlpha(moving, 145, 250) > 0);
+            assertEquals(0, glowAlpha(moving, 340, 439));
+        } finally {
+            driver.release();
+            resting.recycle();
+            moving.recycle();
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> T field(Object owner, String name) throws ReflectiveOperationException {
+        Field field = owner.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        return (T) field.get(owner);
     }
 
     private static void flushExecutor(Object owner, String fieldName, String execField) throws Exception {
@@ -257,6 +364,7 @@ public class OktiUiRenderTest {
             flushExecutor(activity, "dockView", "iconExecutor");
             flushExecutor(activity, "backgroundView", "decodeExecutor");
             saveViewPng(root, 1280, 720, "okti-home-1280x720.png");
+            assertTechniquePickerRoutes(activity, root);
 
             // Open Settings
             ArrayList<View> found = new ArrayList<>();
@@ -282,9 +390,15 @@ public class OktiUiRenderTest {
                             "https://github.com/oktirus/OktiTVThemes/releases/download/v1/theme-ghibli-v1.zip", ""),
                     new ThemeCatalogEntry("hogwarts", "Гоґвортс · Кінохроніки", "35mm сцени замку, 6 заклять і політ", 1, 1,
                             6_980_000L, "d924c9e3cb3f0000000000000000000000000000000000000000000000000000",
-                            "https://github.com/oktirus/OktiTVThemes/releases/download/v1/theme-hogwarts-v1.zip", "")
+                            "https://github.com/oktirus/OktiTVThemes/releases/download/v1/theme-hogwarts-v1.zip", ""),
+                    new ThemeCatalogEntry("future", "Наступна тема", "", 1, ThemeCatalogEntry.CURRENT_CORE_VERSION + 1,
+                            1_000L, "0".repeat(64),
+                            "https://github.com/oktirus/OktiTVThemes/releases/download/v1/theme-future-v1.zip", "")
             ));
             flushExecutor(activity, "themeStorePanel", "diskExecutor");
+            assertEquals(1, countText(storePanel, "Спочатку онови Okti TV"));
+            assertEquals(1, countText(storePanel, "Оновити Okti TV"));
+            assertEquals(3, countText(storePanel, "Завантажити"));
             saveViewPng(root, 1280, 720, "okti-theme-store-1280x720.png");
 
             activity.onBackPressed();
@@ -305,27 +419,20 @@ public class OktiUiRenderTest {
 
     @Test
     public void installsAndRendersAllPackedThemeZips() throws Exception {
-        String packedDirPath = System.getProperty("okti.packedThemesDir", "");
-        if (packedDirPath.isEmpty()) return;
-        File packedDir = new File(packedDirPath);
-        if (!packedDir.isDirectory()) return;
+        File packedDir = requirePackedThemesDir();
 
         ShadowChoreographer.setPaused(true);
         Context app = RuntimeEnvironment.getApplication();
 
-        String[][] packs = {
-                {"naruto", "theme-naruto-v1.zip"},
-                {"ghibli", "theme-ghibli-v1.zip"},
-                {"hogwarts", "theme-hogwarts-v1.zip"},
-                {"midnight", "theme-midnight-v2.zip"}
-        };
-        for (String[] pair : packs) {
-            File zip = new File(packedDir, pair[1]);
-            assertTrue("Missing packed theme zip: " + zip, zip.isFile());
+        for (String themeId : List.of("naruto", "ghibli", "hogwarts", "midnight")) {
+            File zip = requireCurrentPack(packedDir, themeId);
             ThemeDescriptor installed = ThemeInstaller.installFromZipFile(app, zip, ThemeInstaller.sha256(zip));
-            assertEquals(pair[0], installed.id);
+            assertEquals(themeId, installed.id);
+            if ("midnight".equals(themeId) && installed.version >= 12) {
+                assertChristmasRunnerPoses(installed);
+            }
 
-            ThemeManager.loadAndActivate(app, pair[0]);
+            ThemeManager.loadAndActivate(app, themeId);
             ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup().visible();
             try {
                 MainActivity activity = controller.get();
@@ -334,10 +441,10 @@ public class OktiUiRenderTest {
                 flushExecutor(activity, "dockView", "iconExecutor");
                 flushExecutor(activity, "backgroundView", "decodeExecutor");
                 flushFocusEffect(activity, root, 1280, 720);
-                saveViewPng(root, 1280, 720, "okti-theme-" + pair[0] + "-home-1280x720.png");
+                saveViewPng(root, 1280, 720, "okti-theme-" + themeId + "-home-1280x720.png");
 
                 // Also verify aura technique rendering BEHIND borderless dock icon + per-technique scale
-                String auraId = switch (pair[0]) {
+                String auraId = switch (themeId) {
                     case "naruto" -> "rasengan";
                     case "ghibli" -> "calcifer";
                     case "hogwarts" -> "patronus";
@@ -348,9 +455,11 @@ public class OktiUiRenderTest {
                 applyTech.setAccessible(true);
                 applyTech.invoke(activity, CatalogData.findTechnique(auraId));
                 flushFocusEffect(activity, root, 1280, 720);
-                saveViewPng(root, 1280, 720, "okti-theme-" + pair[0] + "-" + auraId + "-1280x720.png");
+                saveViewPng(root, 1280, 720, "okti-theme-" + themeId + "-" + auraId + "-1280x720.png");
 
-                if ("naruto".equals(pair[0])) {
+                assertTechniquePickerRoutes(activity, root);
+
+                if ("naruto".equals(themeId)) {
                     java.lang.reflect.Method openSettings = MainActivity.class.getDeclaredMethod("openSettingsPanel");
                     openSettings.setAccessible(true);
                     openSettings.invoke(activity);
@@ -363,12 +472,142 @@ public class OktiUiRenderTest {
                 openRunner.setAccessible(true);
                 openRunner.invoke(activity);
                 flushExecutor(activity, "runnerView", "decodeExecutor");
-                saveViewPng(root, 1280, 720, "okti-theme-" + pair[0] + "-runner-1280x720.png");
+                saveViewPng(root, 1280, 720, "okti-theme-" + themeId + "-runner-1280x720.png");
             } finally {
                 controller.pause().stop().destroy();
             }
         }
         ThemeManager.loadAndActivate(app, ThemeManager.BUILTIN_THEME_ID);
+    }
+
+    private static File requirePackedThemesDir() {
+        String path = System.getProperty("okti.packedThemesDir", "");
+        assumeFalse("External theme verification was not requested", path.isEmpty());
+        File dir = new File(path);
+        assertTrue("Theme packs directory is missing: " + path, dir.isDirectory());
+        return dir;
+    }
+
+    private static void assertChristmasRunnerPoses(ThemeDescriptor theme) {
+        var config = theme.runnerConfig;
+        assertEquals(List.of("snowman", "grinch"), config.heroes.stream().map(hero -> hero.id).toList());
+        assertEquals("snowman", config.findHero("locomotive").id);
+        for (var hero : config.heroes) {
+            assertEquals("grid_4x2", hero.spriteFormat);
+            assertTrue(hero.animatedJump);
+            var run = new RunnerPhysics(config, hero.id, () -> 0.1);
+            assertEquals(5, RunnerPhysics.poseFor(run).frame);
+            run.start();
+            assertEquals(0, RunnerPhysics.poseFor(run).frame);
+            run.crouch();
+            assertEquals("slide", RunnerPhysics.poseFor(run).mode);
+            run.step(0.22);
+            assertEquals(1, RunnerPhysics.poseFor(run).frame);
+            assertTrue(run.jump());
+            assertEquals(4, RunnerPhysics.poseFor(run).frame);
+            run.step(0.22);
+            assertEquals(6, RunnerPhysics.poseFor(run).frame);
+            run.step(0.20);
+            run.step(0.17);
+            assertEquals(7, RunnerPhysics.poseFor(run).frame);
+            run.step(0.25);
+            assertEquals("run", RunnerPhysics.poseFor(run).mode);
+        }
+    }
+
+    private static File requireCurrentPack(File packedDir, String id) throws Exception {
+        Path source = Paths.get(System.getProperty("okti.themeSourcesDir"), id);
+        Path manifest = source.resolve("theme.json");
+        ThemeDescriptor descriptor;
+        try (var input = Files.newInputStream(manifest)) {
+            descriptor = ThemeParser.parse(input);
+        }
+        assertEquals(id, descriptor.id);
+        File file = new File(packedDir, "theme-" + id + "-v" + descriptor.version + ".zip");
+        assertTrue("Missing packed theme zip: " + file, file.isFile());
+        try (ZipFile zip = new ZipFile(file)) {
+            ZipEntry manifestEntry = zip.getEntry("theme.json");
+            assertNotNull(file + " is missing theme.json", manifestEntry);
+            try (var input = zip.getInputStream(manifestEntry)) {
+                String actual = new String(input.readAllBytes(), StandardCharsets.UTF_8);
+                String expectedManifest = new String(Files.readAllBytes(manifest), StandardCharsets.UTF_8);
+                assertTrue(file + " has a stale theme.json",
+                        expectedManifest.replace("\r\n", "\n").equals(actual.replace("\r\n", "\n")));
+            }
+            ZipEntry preview = zip.getEntry("preview.webp");
+            assertTrue(file + " is missing preview.webp", preview != null && preview.getSize() > 0);
+
+            Path assets = source.resolve("assets");
+            boolean selfContained = Files.isDirectory(assets);
+            Path trackedAssets = selfContained ? assets : source.resolve("icons");
+            Set<String> expected = new HashSet<>(Set.of("theme.json", "preview.webp"));
+            if (Files.isDirectory(trackedAssets)) {
+                try (var paths = Files.walk(trackedAssets)) {
+                    for (Path path : paths.filter(Files::isRegularFile).collect(Collectors.toList())) {
+                        String relative = trackedAssets.relativize(path).toString().replace('\\', '/');
+                        if ("fonts/NunitoSans.ttf".equals(relative)) continue;
+                        String name = selfContained ? relative : "icons/" + relative;
+                        expected.add(name);
+                        ZipEntry entry = zip.getEntry(name);
+                        assertNotNull(file + " is missing " + name, entry);
+                        try (var input = zip.getInputStream(entry)) {
+                            assertTrue(file + " has stale " + name,
+                                    Arrays.equals(Files.readAllBytes(path), input.readAllBytes()));
+                        }
+                    }
+                }
+            }
+            if (selfContained) {
+                assertEquals(file + " has a stale entry list", expected,
+                        zip.stream().filter(e -> !e.isDirectory()).map(ZipEntry::getName).collect(Collectors.toSet()));
+            }
+        }
+        return file;
+    }
+
+    private static long countText(View root, String text) {
+        ArrayList<View> matching = new ArrayList<>();
+        root.findViewsWithText(matching, text, View.FIND_VIEWS_WITH_TEXT);
+        return matching.stream().filter(v -> v instanceof android.widget.TextView tv && text.contentEquals(tv.getText())).count();
+    }
+
+    private static void assertTechniquePickerRoutes(MainActivity activity, View root) throws Exception {
+        var prefs = (ua.oktirus.tv.okti.prefs.PreferencesManager) field(activity, "prefs");
+        String initial = CatalogData.getTechniques().get(0).getId();
+        String next = CatalogData.getTechniques().get(1).getId();
+        prefs.setTechnique(initial);
+        View opener = field(activity, "effectShortcutButton");
+        View home = field(activity, "homeShell");
+        View panelContainer = field(activity, "panelContainer");
+        ua.oktirus.tv.okti.views.DockView dock = field(activity, "dockView");
+        Field inventoryLoaded = MainActivity.class.getDeclaredField("initialInventoryLoaded");
+        inventoryLoaded.setAccessible(true);
+        inventoryLoaded.setBoolean(activity, false);
+        assertTrue(opener.requestFocus());
+        assertTrue(opener.performClick());
+        var onAppsReady = MainActivity.class.getDeclaredMethod("onAppsInventoryReady");
+        onAppsReady.setAccessible(true);
+        onAppsReady.invoke(activity);
+        activity.onBackPressed();
+        flushFocusEffect(activity, root, 1280, 720);
+        assertEquals(View.GONE, panelContainer.getVisibility());
+        assertSame(opener, home.findFocus());
+        assertEquals(initial, prefs.getTechnique());
+        View first = dock.getFirstPreferredFocusTarget();
+
+        assertTrue(opener.performClick());
+        ua.oktirus.tv.okti.panels.EffectsPanel effects = field(activity, "effectsPanel");
+        View selection = effects.findFocus();
+        assertNotNull(selection);
+        View nextCard = effects.findViewById(selection.getNextFocusRightId());
+        assertNotSame(selection, nextCard);
+        assertNotNull(nextCard);
+        assertTrue(nextCard.requestFocus(View.FOCUS_RIGHT));
+        assertTrue(nextCard.performClick());
+        flushFocusEffect(activity, root, 1280, 720);
+        assertEquals(next, prefs.getTechnique());
+        assertEquals(View.GONE, panelContainer.getVisibility());
+        assertSame(first, dock.findFocus());
     }
 
     @Test
@@ -418,24 +657,15 @@ public class OktiUiRenderTest {
     @Test
     @Config(qualifiers = "w1366dp-h768dp-land-mdpi")
     public void rendersMatched1366ForCompareFrames() throws Exception {
-        String packedDirPath = System.getProperty("okti.packedThemesDir", "");
-        if (packedDirPath.isEmpty()) return;
-        File packedDir = new File(packedDirPath);
-        if (!packedDir.isDirectory()) return;
+        File packedDir = requirePackedThemesDir();
 
         ShadowChoreographer.setPaused(true);
         Context app = RuntimeEnvironment.getApplication();
 
-        String[][] packs = {
-                {"naruto", "theme-naruto-v1.zip"},
-                {"ghibli", "theme-ghibli-v1.zip"},
-                {"hogwarts", "theme-hogwarts-v1.zip"}
-        };
-        for (String[] pair : packs) {
-            File zip = new File(packedDir, pair[1]);
-            if (!zip.isFile()) continue;
+        for (String themeId : List.of("naruto", "ghibli", "hogwarts")) {
+            File zip = requireCurrentPack(packedDir, themeId);
             ThemeInstaller.installFromZipFile(app, zip, ThemeInstaller.sha256(zip));
-            ThemeManager.loadAndActivate(app, pair[0]);
+            ThemeManager.loadAndActivate(app, themeId);
             ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup().visible();
             try {
                 MainActivity activity = controller.get();
@@ -444,7 +674,7 @@ public class OktiUiRenderTest {
                 flushExecutor(activity, "dockView", "iconExecutor");
                 flushExecutor(activity, "backgroundView", "decodeExecutor");
                 flushFocusEffect(activity, root, 1366, 768);
-                saveViewPng(root, 1366, 768, "okti-" + pair[0] + "-home-1366.png");
+                saveViewPng(root, 1366, 768, "okti-" + themeId + "-home-1366.png");
             } finally {
                 controller.pause().stop().destroy();
             }

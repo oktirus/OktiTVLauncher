@@ -7,6 +7,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import ua.oktirus.tv.okti.model.AppItem;
@@ -20,6 +21,8 @@ public class AppContextMenuPanel extends FrameLayout {
         void onTogglePin(AppItem app);
         void onOpenOrder();
         void onCloseRequested();
+        default void onMove(AppItem app, int direction) {}
+        default void onAppInfo(AppItem app) {}
     }
 
     private final LinearLayout actionsBox;
@@ -68,9 +71,15 @@ public class AppContextMenuPanel extends FrameLayout {
         actionsBox.setOrientation(LinearLayout.VERTICAL);
         card.addView(actionsBox, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
-        LayoutParams lp = new LayoutParams(ActiveTheme.dp(context, 380), LayoutParams.WRAP_CONTENT);
+        ScrollView scroll = new ScrollView(context);
+        scroll.setFocusable(false);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.addView(card, new ScrollView.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        int maxWidth = context.getResources().getDisplayMetrics().widthPixels - ActiveTheme.dp(context, 32);
+        LayoutParams lp = new LayoutParams(Math.min(maxWidth, ActiveTheme.dp(context, 380)), LayoutParams.WRAP_CONTENT);
         lp.gravity = Gravity.CENTER;
-        addView(card, lp);
+        lp.topMargin = lp.bottomMargin = ActiveTheme.dp(context, 16);
+        addView(scroll, lp);
     }
 
     public void setListener(OnContextActionListener listener) {
@@ -78,33 +87,49 @@ public class AppContextMenuPanel extends FrameLayout {
     }
 
     public void bind(AppItem app) {
+        bind(app, -1, 0);
+    }
+
+    public void bind(AppItem app, int dockPosition, int dockSize) {
         actionsBox.removeAllViews();
         if (app == null) return;
+        boolean konoha = "naruto".equals(ActiveTheme.current().descriptor().id);
         titleView.setText(app.getName());
-        subtitleView.setText(app.getDescription());
+        subtitleView.setText(konoha && dockPosition >= 0
+                ? "★ Головний екран (позиція " + (dockPosition + 1) + " з " + dockSize + ")"
+                : app.getDescription());
 
         firstAction = addAction("Відкрити", v -> {
             if (listener != null) listener.onOpenApp(app);
         });
-        View pinAction = addAction(app.isPinned() ? "Прибрати з обраного" : "Закріпити на головному", v -> {
+        if (konoha && dockPosition > 0) addAction("Перемістити ліворуч", v -> {
+            if (listener != null) listener.onMove(app, -1);
+        });
+        if (konoha && dockPosition >= 0 && dockPosition + 1 < dockSize) addAction("Перемістити праворуч", v -> {
+            if (listener != null) listener.onMove(app, 1);
+        });
+        addAction(app.isPinned() ? "Прибрати з обраного" : "Додати до обраного", v -> {
             if (listener != null) listener.onTogglePin(app);
         });
-        View orderAction = addAction("Змінити порядок обраного", v -> {
+        if (!konoha || app.isPinned()) addAction("Змінити порядок обраного", v -> {
             if (listener != null) listener.onOpenOrder();
         });
-        View cancelAction = addAction("Скасувати", v -> {
+        if (konoha) addAction("Налаштування застосунку", v -> {
+            if (listener != null) listener.onAppInfo(app);
+        });
+        addAction(konoha ? "Закрити меню" : "Скасувати", v -> {
             if (listener != null) listener.onCloseRequested();
         });
-        View[] buttons = { firstAction, pinAction, orderAction, cancelAction };
-        for (int i = 0; i < buttons.length; i++) {
-            int id = View.generateViewId();
-            buttons[i].setId(id);
-            buttons[i].setNextFocusLeftId(id);
-            buttons[i].setNextFocusRightId(id);
+        for (int i = 0; i < actionsBox.getChildCount(); i++) {
+            View button = actionsBox.getChildAt(i);
+            button.setId(View.generateViewId());
+            button.setNextFocusLeftId(button.getId());
+            button.setNextFocusRightId(button.getId());
         }
-        for (int i = 0; i < buttons.length; i++) {
-            buttons[i].setNextFocusUpId(i == 0 ? buttons[0].getId() : buttons[i - 1].getId());
-            buttons[i].setNextFocusDownId(i == buttons.length - 1 ? buttons[i].getId() : buttons[i + 1].getId());
+        for (int i = 0; i < actionsBox.getChildCount(); i++) {
+            View button = actionsBox.getChildAt(i);
+            button.setNextFocusUpId(actionsBox.getChildAt(Math.max(0, i - 1)).getId());
+            button.setNextFocusDownId(actionsBox.getChildAt(Math.min(actionsBox.getChildCount() - 1, i + 1)).getId());
         }
     }
 

@@ -2,10 +2,10 @@ package ua.oktirus.tv.okti.panels;
 
 import android.content.Context;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.RectF;
 import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -19,6 +19,7 @@ import ua.oktirus.tv.okti.prefs.PreferencesManager;
 import ua.oktirus.tv.okti.theme.ActiveTheme;
 import ua.oktirus.tv.okti.theme.ThemePalette;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /** Static-preview focus-effect gallery (never runs continuous 60fps loops inside the picker). */
@@ -32,7 +33,8 @@ public class EffectsPanel extends FrameLayout {
     private final FocusEffectDriver driver;
     private final SideSheetContainer sheet;
     private final LinearLayout gridHost;
-    private final java.util.List<View> previewViews = new java.util.ArrayList<>();
+    private final boolean konoha;
+    private final List<View> previewViews = new ArrayList<>();
     private final Runnable onPlateLoaded = () -> post(() -> {
         for (View pv : previewViews) pv.invalidate();
     });
@@ -45,8 +47,11 @@ public class EffectsPanel extends FrameLayout {
         this.driver = driver;
         if (this.driver != null) this.driver.addBitmapLoadedListener(onPlateLoaded);
         ActiveTheme theme = ActiveTheme.current();
+        konoha = "naruto".equals(theme.descriptor().id);
 
-        sheet = new SideSheetContainer(context, true, theme.strings().appTitle, theme.strings().effectsTitle);
+        sheet = new SideSheetContainer(context, true,
+                konoha ? "Архів Конохи" : theme.strings().appTitle,
+                konoha ? "Техніки навігації" : theme.strings().effectsTitle);
         sheet.setOnCloseListener(() -> {
             if (listener != null) listener.onCloseRequested();
         });
@@ -55,9 +60,32 @@ public class EffectsPanel extends FrameLayout {
         scroll.setVerticalScrollBarEnabled(false);
         scroll.setFocusable(false);
         scroll.setFocusableInTouchMode(false);
+        int focusInset = ActiveTheme.dp(context, 5);
+        scroll.setPadding(0, focusInset, 0, focusInset);
+        scroll.setClipToPadding(false);
         gridHost = new LinearLayout(context);
         gridHost.setOrientation(LinearLayout.VERTICAL);
-        scroll.addView(gridHost, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        gridHost.setPadding(ActiveTheme.dp(context, 6), focusInset, ActiveTheme.dp(context, 6),
+                ActiveTheme.dp(context, 18));
+        if (konoha) {
+            LinearLayout content = new LinearLayout(context);
+            content.setOrientation(LinearLayout.VERTICAL);
+            TextView hint = caption(context,
+                    "Обери техніку навігації. Вона огортатиме застосунок цільною чакрою. Усі десять прев’ю нижче статичні, без фонового навантаження.",
+                    0xffafc1b7, 12, 0);
+            hint.setGravity(Gravity.START);
+            hint.setPadding(0, 0, 0, ActiveTheme.dp(context, 16));
+            content.addView(hint);
+            content.addView(gridHost);
+            TextView controls = caption(context,
+                    "↑↓←→ — порівняти  •  OK — застосувати  •  Вибір зберігається",
+                    0xff8aa2ad, 11, 20);
+            controls.setGravity(Gravity.START);
+            content.addView(controls);
+            scroll.addView(content, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        } else {
+            scroll.addView(gridHost, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        }
         sheet.setBodyView(scroll);
         addView(sheet, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
@@ -81,14 +109,18 @@ public class EffectsPanel extends FrameLayout {
         String activeId = prefs.getTechnique();
         String wantedFocus = focusEffectId != null ? focusEffectId : activeId;
 
-        int cols = AdaptiveGridHelper.isCompactViewport(ctx) ? 2 : 3;
-        int gap = ActiveTheme.dp(ctx, 14);
+        int gap = ActiveTheme.dp(ctx, 12);
+        int sheetWidth = SideSheetContainer.widthPx(ctx, true);
+        int padding = ActiveTheme.dp(ctx, AdaptiveGridHelper.isCompactViewport(ctx) ? 56 : 80);
+        int cols = AdaptiveGridHelper.computeColumnCount(sheetWidth - padding,
+                ActiveTheme.dp(ctx, 180), gap, 1, 3);
         int rows = (list.size() + cols - 1) / cols;
         View[][] grid = new View[rows][cols];
 
         for (int r = 0; r < rows; r++) {
             LinearLayout row = new LinearLayout(ctx);
             row.setOrientation(LinearLayout.HORIZONTAL);
+            if (konoha) row.setClipChildren(false);
             LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
             if (r > 0) rlp.topMargin = gap;
 
@@ -105,7 +137,7 @@ public class EffectsPanel extends FrameLayout {
                 boolean isActive = tech.getId().equals(activeId);
                 View card = buildCard(ctx, tech, isActive);
                 card.setId(View.generateViewId());
-                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, ActiveTheme.dp(ctx, 162), 1f);
+                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f);
                 if (c > 0) clp.leftMargin = gap;
                 row.addView(card, clp);
                 grid[r][c] = card;
@@ -124,18 +156,21 @@ public class EffectsPanel extends FrameLayout {
     private View buildCard(Context ctx, Technique tech, boolean active) {
         ActiveTheme theme = ActiveTheme.current();
         ThemePalette pal = theme.palette();
+        int accent = konoha ? konohaTechniqueColor(tech) : tech.getAccentColor();
 
         LinearLayout card = new LinearLayout(ctx);
         card.setOrientation(LinearLayout.VERTICAL);
+        card.setGravity(Gravity.CENTER_HORIZONTAL);
         card.setFocusable(true);
         card.setFocusableInTouchMode(true);
         card.setClickable(true);
-        int pad = ActiveTheme.dp(ctx, 10);
-        card.setPadding(pad, pad, pad, pad);
-        GradientDrawable cardBg = ActiveTheme.createRoundedBorder(
-                pal.cardBg, pal.accent, ActiveTheme.dp(ctx, 10), ActiveTheme.dp(ctx, 1));
+        card.setDefaultFocusHighlightEnabled(false);
+        card.setSelected(active);
+        int pad = ActiveTheme.dp(ctx, 14);
+        card.setPadding(pad, 0, pad, pad);
+        GradientDrawable cardBg = new GradientDrawable();
+        cardBg.setCornerRadius(ActiveTheme.dp(ctx, 5));
         card.setBackground(cardBg);
-        styleCard(cardBg, active, false);
 
         View preview = new View(ctx) {
             private final RectF bounds = new RectF();
@@ -147,40 +182,84 @@ public class EffectsPanel extends FrameLayout {
             }
         };
         previewViews.add(preview);
-        card.addView(preview, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, ActiveTheme.dp(ctx, 76)));
+        card.addView(preview, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, ActiveTheme.dp(ctx, 135)));
 
-        TextView title = new TextView(ctx);
-        title.setText(tech.getName());
+        TextView title = caption(ctx, tech.getName(), accent, 18, 4);
         title.setTypeface(theme.getUiBold());
-        title.setTextSize(14);
-        title.setTextColor(active ? pal.gold : pal.paper);
         title.setSingleLine(true);
         title.setEllipsize(TextUtils.TruncateAt.END);
-        card.addView(title);
+        card.addView(title, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
-        TextView desc = new TextView(ctx);
-        desc.setText(tech.getDescription());
-        desc.setTypeface(theme.getUi());
-        desc.setTextSize(11);
-        desc.setTextColor(pal.mutedLight);
-        desc.setMaxLines(2);
+        TextView subtitle = caption(ctx, tech.getSubtitle(), konoha ? 0xffdfcfaf : pal.paper, 11, 2);
+        subtitle.setSingleLine(true);
+        subtitle.setEllipsize(TextUtils.TruncateAt.END);
+        card.addView(subtitle);
+
+        TextView desc = caption(ctx, tech.getDescription(), konoha ? 0xffb8c8bf : pal.mutedLight, 12, 5);
+        if (konoha) desc.setMaxLines(2);
+        else desc.setLines(2);
         desc.setEllipsize(TextUtils.TruncateAt.END);
-        card.addView(desc);
+        card.addView(desc, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+
+        View divider = new View(ctx);
+        divider.setBackgroundColor((pal.gold & 0x00ffffff) | 0x33000000);
+        LinearLayout.LayoutParams rule = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, ActiveTheme.dp(ctx, 1));
+        rule.topMargin = ActiveTheme.dp(ctx, 8);
+        card.addView(divider, rule);
+
+        String selectLabel = konoha ? "Обрати техніку" : "Обрати ефект";
+        card.addView(caption(ctx, active ? "Обрано" : selectLabel,
+                active ? accent : konoha ? 0xffddc897 : pal.mutedLight, 12, konoha ? 9 : 8));
 
         card.setOnClickListener(v -> {
             prefs.setTechnique(tech.getId());
             if (listener != null) listener.onEffectSelected(tech);
         });
-        card.setOnFocusChangeListener((v, hasFocus) -> styleCard(cardBg, active, hasFocus));
+        card.setOnFocusChangeListener((v, focused) ->
+                styleCard(cardBg, pal, accent, active, focused));
+        styleCard(cardBg, pal, accent, active, false);
         return card;
     }
 
-    private void styleCard(GradientDrawable gd, boolean active, boolean focused) {
-        ThemePalette pal = ActiveTheme.current().palette();
-        int bg = focused ? pal.cardActive : (active ? pal.buttonFocus : pal.cardBg);
-        int border = focused ? pal.gold : (active ? pal.accent : Color.argb(60, Color.red(pal.paper), Color.green(pal.paper), Color.blue(pal.paper)));
-        gd.setColor(bg);
-        gd.setStroke(ActiveTheme.dp(getContext(), focused ? 2.2f : 1.0f), border);
+    private TextView caption(Context ctx, String text, int color, int size, int top) {
+        TextView view = new TextView(ctx);
+        view.setText(text);
+        view.setTextColor(color);
+        view.setTextSize(size);
+        view.setGravity(Gravity.CENTER);
+        view.setTypeface(ActiveTheme.current().getUi());
+        view.setPadding(0, ActiveTheme.dp(ctx, top), 0, 0);
+        return view;
+    }
+
+    private void styleCard(GradientDrawable bg, ThemePalette pal, int accent,
+                           boolean active, boolean focused) {
+        if (konoha) {
+            bg.setColor(focused || active ? 0xff193d48 : 0x7708232d);
+            int border = focused ? accent : active ? (accent & 0x00ffffff) | 0x99000000 : 0x4491a696;
+            bg.setStroke(ActiveTheme.dp(getContext(), focused ? 2 : 1), border);
+            return;
+        }
+        bg.setColor(focused || active ? pal.cardActive : pal.cardBg);
+        int border = focused ? accent : active ? (accent & 0x00ffffff) | 0x99000000
+                : (pal.paper & 0x00ffffff) | 0x38000000;
+        bg.setStroke(ActiveTheme.dp(getContext(), focused ? 2 : 1), border);
+    }
+
+    private static int konohaTechniqueColor(Technique technique) {
+        return switch (technique.getId()) {
+            case "rasengan" -> 0xff64d2ff;
+            case "chidori" -> 0xff70b8ff;
+            case "sharingan" -> 0xffff5252;
+            case "kurama" -> 0xffff6f43;
+            case "summoning" -> 0xffe0d4b8;
+            case "hiraishin" -> 0xffffd700;
+            case "fireball" -> 0xffff8a3d;
+            case "amaterasu" -> 0xffb388ff;
+            case "rasenshuriken" -> 0xff4dd0e1;
+            case "gamabunta" -> ActiveTheme.current().palette().accent;
+            default -> technique.getAccentColor();
+        };
     }
 
     public void focusInitial() {

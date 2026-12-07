@@ -48,10 +48,14 @@ public class ToastOverlay extends FrameLayout {
     }
 
     public void show(String message) {
+        show(message, 2600);
+    }
+
+    public void show(String message, long durationMs) {
         handler.removeCallbacks(hideRunnable);
         textView.setText(message);
         setVisibility(View.VISIBLE);
-        handler.postDelayed(hideRunnable, 2600);
+        handler.postDelayed(hideRunnable, durationMs);
     }
 
     public void clear() {

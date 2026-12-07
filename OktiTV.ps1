@@ -77,6 +77,9 @@ param(
     [switch]$PushThemes,
 
     [Parameter()]
+    [string]$VerifyThemePacksDir,
+
+    [Parameter()]
     [switch]$KillExisting,
 
     [Parameter()]
@@ -257,7 +260,7 @@ function Find-LatestApk {
 
 function Invoke-OktiBuild {
     [CmdletBinding()]
-    param()
+    param([switch]$PrepareThemes)
 
     $platformJar = Join-Path $AndroidSdk 'platforms\android-34\android.jar'
     if (-not (Test-Path -LiteralPath $platformJar)) {
@@ -289,16 +292,30 @@ function Invoke-OktiBuild {
     $releasesDir = Join-Path $ProjectRoot 'releases'
     New-Item -ItemType Directory -Path $verifDir, $releasesDir -Force | Out-Null
 
+    $packedThemesDir = $VerifyThemePacksDir
+    if ($PrepareThemes) {
+        $packedThemesDir = Join-Path $stageRoot 'theme-packs'
+        Invoke-PackThemes -DeployDir $packedThemesDir
+    } elseif ($packedThemesDir) {
+        $packedThemesDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($packedThemesDir)
+    }
+    $gradleArgs = @('--no-daemon')
+    if ($packedThemesDir) {
+        $gradleArgs += "-Dokti.packedThemesDir=$packedThemesDir"
+    } else {
+        Write-Host 'Збираю Core APK. Для перевірки ZIP-паків передайте -VerifyThemePacksDir.' -ForegroundColor DarkGray
+    }
+    $gradleArgs += @('testDebugUnitTest', 'lintDebug', 'assembleDebug')
+
     Push-Location -LiteralPath $buildRoot
     try {
         Write-Host 'Запускаю Gradle: testDebugUnitTest, lintDebug, assembleDebug...' -ForegroundColor Cyan
         $buildLog = Join-Path $verifDir 'native-build.log'
-        $packedThemesDir = Join-Path $releasesDir 'themes'
 
         $oldEap = $ErrorActionPreference
         $ErrorActionPreference = 'Continue'
         try {
-            & ./gradlew.bat --no-daemon "-Dokti.packedThemesDir=$packedThemesDir" testDebugUnitTest lintDebug assembleDebug *> $buildLog
+            & ./gradlew.bat @gradleArgs *> $buildLog
             $gradleExit = $LASTEXITCODE
         } finally {
             $ErrorActionPreference = $oldEap
@@ -370,11 +387,12 @@ function Invoke-OktiBuild {
     } finally {
         Pop-Location
     }
+    if ($PrepareThemes) { return $packedThemesDir }
 }
 
 function Invoke-PackThemes {
     [CmdletBinding()]
-    param()
+    param([string]$DeployDir)
 
     $packScript = Join-Path $ProjectRoot 'tools\pack_theme.py'
     if (-not (Test-Path -LiteralPath $packScript)) {
@@ -387,7 +405,9 @@ function Invoke-PackThemes {
     }
 
     Write-Host 'Перепаковую .zip-паки тем...' -ForegroundColor Cyan
-    & $pythonCmd.Source $packScript
+    $packArgs = @($packScript)
+    if ($DeployDir) { $packArgs += @('--prepare-deploy', $DeployDir) }
+    & $pythonCmd.Source @packArgs | Out-Host
     if ($LASTEXITCODE -ne 0) {
         throw "pack_theme.py завершився з кодом $LASTEXITCODE."
     }
@@ -416,10 +436,12 @@ function Publish-ThemePacks {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]
-        [string]$Serial
+        [string]$Serial,
+
+        [string]$ThemesDirectory
     )
 
-    $themesDir = Join-Path $ProjectRoot 'releases\themes'
+    $themesDir = if ($ThemesDirectory) { $ThemesDirectory } else { Join-Path $ProjectRoot 'releases\themes' }
     if (-not (Test-Path -LiteralPath $themesDir)) {
         throw "Теку паків тем не знайдено: $themesDir"
     }
@@ -501,6 +523,9 @@ function Start-OktiEmulator {
 
         [Parameter()]
         [switch]$DoPushThemes,
+
+        [Parameter()]
+        [string]$ThemesDirectory,
 
         [Parameter()]
         [switch]$DoKillExisting,
@@ -595,7 +620,7 @@ function Start-OktiEmulator {
         if ($pkgCheck.ExitCode -ne 0 -or [string]::IsNullOrWhiteSpace($pkgCheck.Text)) {
             throw "Застосунок $PackageName ще не встановлений на $serial. Спочатку встановіть APK."
         }
-        Publish-ThemePacks -Serial $serial
+        Publish-ThemePacks -Serial $serial -ThemesDirectory $ThemesDirectory
     }
 
     if (-not $SkipLaunchApp) {
@@ -645,12 +670,12 @@ function Invoke-SelectedAction {
             Start-OktiEmulator -DoInstallApk:$InstallApk -DoPushThemes:$PushThemes -DoKillExisting:$KillExisting -DoAttachOrca:$AttachOrca -SkipLaunchApp:$NoLaunchApp
         }
         'BuildAndRun' {
-            Invoke-OktiBuild
-            Start-OktiEmulator -DoInstallApk -DoPushThemes:$PushThemes -DoKillExisting:$KillExisting -DoAttachOrca:$AttachOrca -SkipLaunchApp:$NoLaunchApp
+            $themesDirectory = Invoke-OktiBuild -PrepareThemes:$PushThemes
+            Start-OktiEmulator -DoInstallApk -DoPushThemes:$PushThemes -ThemesDirectory $themesDirectory -DoKillExisting:$KillExisting -DoAttachOrca:$AttachOrca -SkipLaunchApp:$NoLaunchApp
         }
         'FullDeploy' {
-            Invoke-OktiBuild
-            Start-OktiEmulator -DoInstallApk -DoPushThemes -DoKillExisting -DoAttachOrca:$AttachOrca -SkipLaunchApp:$NoLaunchApp
+            $themesDirectory = Invoke-OktiBuild -PrepareThemes
+            Start-OktiEmulator -DoInstallApk -DoPushThemes -ThemesDirectory $themesDirectory -DoKillExisting -DoAttachOrca:$AttachOrca -SkipLaunchApp:$NoLaunchApp
         }
         'PushThemes' {
             $null = Invoke-Adb -Arguments @('start-server')

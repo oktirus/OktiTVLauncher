@@ -34,6 +34,7 @@ public final class ThemeDescriptor {
     public final String defaultSceneId;
     public final String defaultTechniqueId;
     public final String defaultMusicId;
+    public final boolean shuffleMusicOnStart;
     public final String defaultHighlightSoundId;
     public final String defaultRunnerHeroId;
 
@@ -53,7 +54,7 @@ public final class ThemeDescriptor {
             ThemePalette palette, ThemeStrings strings,
             String uiFontRegular, String uiFontBold,
             String displayFontRegular, String displayFontBold, String displayFontItalicBold,
-            String defaultSceneId, String defaultTechniqueId, String defaultMusicId,
+            String defaultSceneId, String defaultTechniqueId, String defaultMusicId, boolean shuffleMusicOnStart,
             String defaultHighlightSoundId, String defaultRunnerHeroId,
             String uiConfirmAudio, String uiFocusFallbackAudio,
             List<Scene> scenes, Map<String, Quote> quotes, List<Technique> techniques,
@@ -77,6 +78,7 @@ public final class ThemeDescriptor {
         this.defaultSceneId = defaultSceneId;
         this.defaultTechniqueId = defaultTechniqueId;
         this.defaultMusicId = defaultMusicId;
+        this.shuffleMusicOnStart = shuffleMusicOnStart;
         this.defaultHighlightSoundId = defaultHighlightSoundId;
         this.defaultRunnerHeroId = defaultRunnerHeroId;
         this.uiConfirmAudio = uiConfirmAudio;

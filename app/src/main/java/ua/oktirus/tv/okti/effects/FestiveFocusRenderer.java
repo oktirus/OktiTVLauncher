@@ -1,26 +1,39 @@
 package ua.oktirus.tv.okti.effects;
 
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
 
+import java.io.IOException;
+import java.io.InputStream;
+
+import ua.oktirus.tv.okti.theme.ActiveTheme;
+
 /** Dock-sized Christmas props, drawn in normalized coordinates without frame allocations. */
 final class FestiveFocusRenderer {
-    static final String TRAIN = "midnight_express";
-    static final String GLOBE = "midnight_snow_globe";
-    static final String POPPER = "midnight_party_popper";
-    private static final float GOLDEN_ANGLE = 2.3999632f;
+    static final String SLEIGH = "midnight_express";
+    static final String PAVUK = "christmas_pavuk";
     private static final int GOLD = 0xffffc875;
-    private static final int[] CONFETTI = {0xffff5576, 0xff73e4b4, 0xff7cdbff, GOLD, 0xffffe8ba};
+    private static final float SLEIGH_HEIGHT = 1.31f;
+    private static final float SLEIGH_SCALE = 0.68f;
+    private final SleighFlight sleigh = new SleighFlight(SLEIGH_HEIGHT);
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path shape = new Path();
-    private final RectF outline = new RectF();
+    private final RectF sleighBounds = new RectF(-1.33f, -1.247f, 1.33f, 1.247f);
+    private final Paint sleighPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private Bitmap sleighTexture;
+    private boolean sleighTextureChecked;
     private final RadialGradient amber = glow(0xffffb651);
     private final RadialGradient icy = glow(0xff7fcbff);
+    private final LinearGradient lacquer = new LinearGradient(0f, -0.14f, 0f, 0.62f,
+            new int[]{0xffff7760, 0xffb92940, 0xff591c33}, null, Shader.TileMode.CLAMP);
 
     private boolean positioned;
     private long startTime, landingTime;
@@ -28,7 +41,24 @@ final class FestiveFocusRenderer {
     private float x, y, size, travel, direction = 1f;
 
     static boolean supports(String id) {
-        return TRAIN.equals(id) || GLOBE.equals(id) || POPPER.equals(id);
+        return SLEIGH.equals(id) || PAVUK.equals(id);
+    }
+
+    void preloadSleigh() {
+        if (sleighTextureChecked) return;
+        sleighTextureChecked = true;
+        ActiveTheme theme = ActiveTheme.currentOrNull();
+        if (theme == null || !theme.assets().exists("effects/christmas-mykolai.webp")) return;
+        try (InputStream stream = theme.assets().openStream("effects/christmas-mykolai.webp")) {
+            sleighTexture = BitmapFactory.decodeStream(stream);
+        } catch (IOException ignored) {
+            // The drawing remains available for older or incomplete packs.
+        }
+    }
+
+    void clearTexture() {
+        sleighTextureChecked = false;
+        sleighTexture = null;
     }
 
     private static RadialGradient glow(int color) {
@@ -39,6 +69,7 @@ final class FestiveFocusRenderer {
     }
 
     void reset() {
+        sleigh.reset();
         positioned = false;
         landingTime = 0L;
         direction = 1f;
@@ -46,31 +77,32 @@ final class FestiveFocusRenderer {
     }
 
     void hopTo(String id, float cx, float cy, float radius, long now) {
+        if (SLEIGH.equals(id)) {
+            sleigh.launch(cx, cy, radius, now);
+            return;
+        }
         if (!positioned) return;
         sample(now);
         startX = x;
         startY = y;
         startSize = size;
-        anchor(id, cx, cy, radius);
+        anchor(cx, cy, radius);
         direction = targetX < startX ? -1f : 1f;
         travel = (float) Math.hypot(targetX - startX, targetY - startY);
-        lift = radius * (TRAIN.equals(id) ? 0.17f : GLOBE.equals(id) ? 0.36f : 0.53f);
+        lift = radius * 0.53f;
         startTime = now;
         landingTime = now + 265L + Math.min(160L, Math.round(travel / radius * 29f));
     }
 
-    private void anchor(String id, float cx, float cy, float radius) {
-        targetX = cx + radius * (TRAIN.equals(id) ? 0.40f : 0.76f);
+    private void anchor(float cx, float cy, float radius) {
+        targetX = cx + radius * 0.76f;
         targetY = cy - radius * 0.96f;
-        targetSize = radius * (TRAIN.equals(id) ? 0.47f : 0.36f);
+        targetSize = radius * 0.36f;
     }
 
     boolean isIdle(String id, long now) {
-        return landingTime == 0L || now >= landingTime + settleDuration(id);
-    }
-
-    private static long settleDuration(String id) {
-        return GLOBE.equals(id) ? 1200L : POPPER.equals(id) ? 540L : 280L;
+        if (SLEIGH.equals(id)) return !sleigh.isFlying(now) && sleigh.sinceLanding(now) >= 320L;
+        return landingTime == 0L || now >= landingTime + 780L;
     }
 
     private float sample(long now) {
@@ -84,184 +116,203 @@ final class FestiveFocusRenderer {
     }
 
     void draw(Canvas canvas, String id, float cx, float cy, float radius, long now, boolean motion) {
-        anchor(id, cx, cy, radius);
+        if (SLEIGH.equals(id)) {
+            drawFlyingSleigh(canvas, cx, cy, radius, now, motion);
+            return;
+        }
+        anchor(cx, cy, radius);
         if (!motion) {
-            drawProp(canvas, id, targetX, targetY, targetSize, 1f, 1f, 0f, 0f);
+            drawPavukAt(canvas, targetX, targetY, targetSize, 1f, 1f, 0f);
             return;
         }
         positioned = true;
         float t = sample(now);
         float activity = landingTime == 0L || now < landingTime ? 0f
-                : Math.max(0f, 1f - (now - landingTime) / (float) settleDuration(id));
-        drawProp(canvas, id, x, y, size, direction, t, travel / Math.max(1f, size), activity);
+                : Math.max(0f, 1f - (now - landingTime) / 780f);
+        drawPavukAt(canvas, x, y, size, direction, t, activity);
     }
 
     void drawUnderlay(Canvas canvas, String id, float cx, float cy, float radius) {
-        boolean globe = GLOBE.equals(id);
         drawGlow(canvas, cx + radius * 0.26f, cy - radius * 0.72f,
-                radius * 1.42f, radius * 0.90f, globe ? icy : amber, 115);
-        float half = radius * 1.15f;
-        outline.set(cx - half, cy - half, cx + half, cy + half);
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(radius * 0.075f);
-        paint.setColor(globe ? 0x458cd4ff : 0x45ffc264);
-        canvas.drawRoundRect(outline, radius * 0.24f, radius * 0.24f, paint);
-        paint.setStrokeWidth(radius * 0.020f);
-        paint.setColor(globe ? 0xe6d4f4ff : 0xdfffda9b);
-        canvas.drawRoundRect(outline, radius * 0.24f, radius * 0.24f, paint);
-        paint.setStyle(Paint.Style.FILL);
+                radius * 1.42f, radius * 0.9f, amber, 115);
+        drawGlow(canvas, cx, cy + radius * 0.84f, radius * 1.28f, radius * 0.36f, amber, 80);
     }
 
     void drawPreview(Canvas canvas, String id, RectF bounds) {
-        float radius = Math.min(bounds.width() * 0.21f, bounds.height() * 0.29f);
-        float cx = bounds.centerX() - radius * 0.28f;
-        float cy = bounds.centerY() + radius * 0.27f;
-        drawUnderlay(canvas, id, cx, cy, radius);
-        drawProp(canvas, id, cx + radius * 0.68f, cy - radius * 0.91f, radius * 0.67f,
-                1f, 1f, 0f, POPPER.equals(id) ? 0.64f : GLOBE.equals(id) ? 0.28f : 0f);
+        float r = Math.min(bounds.width() * 0.21f, bounds.height() * 0.29f);
+        float cx = bounds.centerX(), cy = bounds.centerY() + r * 0.45f;
+        drawUnderlay(canvas, id, cx, cy, r);
+        if (SLEIGH.equals(id)) drawSleigh(canvas, cx, cy - r * 1.14f, r * SLEIGH_SCALE);
+        else drawPavukAt(canvas, cx + r * 0.68f, cy - r * 0.91f, r * 0.67f, 1f, 1f, 0f);
     }
 
-    private void drawProp(Canvas canvas, String id, float cx, float cy, float s,
-                          float facing, float progress, float distance, float activity) {
+    private void drawPavukAt(Canvas canvas, float cx, float cy, float s,
+                             float facing, float progress, float activity) {
         if (s <= 0f) return;
         int save = canvas.save();
         canvas.translate(cx, cy);
         canvas.scale(s, s);
-        if (TRAIN.equals(id)) {
-            canvas.scale(facing, 1f);
-            drawTrain(canvas, progress, distance, activity);
-        } else if (GLOBE.equals(id)) {
-            drawGlobe(canvas, facing, progress, activity);
-        } else {
-            drawPopper(canvas, facing, progress, activity);
-        }
+        drawPavuk(canvas, facing, progress, activity);
         canvas.restoreToCount(save);
     }
 
-    private void drawTrain(Canvas canvas, float progress, float distance, float arrival) {
-        float steam = (progress < 1f) ? 0.68f : arrival * 0.62f;
+    private void drawPavuk(Canvas canvas, float facing, float progress, float settling) {
+        float momentum = (1f - progress) * 0.8f + settling * 0.7f;
+        float rotation = facing * (progress * 6.28f + 0.74f + settling * 2.4f);
+        canvas.rotate(facing * 16f * progress * (1f - progress)
+                + settling * 11f * (float) Math.sin(settling * 18f));
+        drawGlow(canvas, 0f, 0.08f, 1.44f, 1.39f, amber, 135);
+        paint.setColor(0xffe4b474);
+        paint.setStrokeWidth(0.022f);
+        canvas.drawLine(0f, -1.19f, 0f, -0.81f, paint);
+        drawStrawDiamond(canvas, 0f, -0.23f, 0.61f, rotation);
         for (int i = 0; i < 3; i++) {
-            float offset = (progress * 3.3f + i / 3f) % 1f;
-            paint.setColor(0xffd3edff);
-            paint.setAlpha(Math.round(140 * steam * (1f - offset)));
-            canvas.drawCircle(0.52f - 1.52f * offset, -0.65f - offset * 0.36f,
-                    0.105f + 0.22f * offset, paint);
-        }
-        drawGlow(canvas, 0.92f, -0.12f, 0.83f, 0.49f, amber, 156);
-        round(canvas, -1.07f, 0.24f, 1.05f, 0.40f, 0.07f, 0xff261c26);
-        round(canvas, -0.96f, -0.48f, -0.25f, 0.30f, 0.08f, 0xff155952);
-        round(canvas, -1.06f, -0.58f, -0.18f, -0.43f, 0.052f, 0xffb72e44);
-        round(canvas, -0.80f, -0.35f, -0.43f, 0.03f, 0.04f, GOLD);
-        round(canvas, -0.74f, -0.29f, -0.49f, -0.03f, 0.025f,
-                progress < 1f ? 0xffe7a24b : 0xfffff1b2);
-        round(canvas, -0.30f, -0.30f, 0.97f, 0.26f, 0.18f, 0xffb8273f);
-        round(canvas, -0.22f, -0.26f, 0.82f, -0.13f, 0.06f, 0xffe45458);
-        round(canvas, 0.40f, -0.55f, 0.62f, -0.23f, 0.055f, 0xffc4863f);
-        round(canvas, 0.34f, -0.64f, 0.69f, -0.54f, 0.046f, GOLD);
-        circle(canvas, 0.92f, -0.10f, 0.11f, 0xffffead0);
-        round(canvas, -0.31f, 0.16f, 0.87f, 0.22f, 0.022f, GOLD);
-        for (int i = 0; i < 3; i++) {
-            float wheelX = -0.69f + i * 0.64f;
-            circle(canvas, wheelX, 0.46f, 0.217f, 0xff371e25);
-            circle(canvas, wheelX, 0.46f, 0.170f, 0xffb45347);
-            int save = canvas.save();
-            canvas.rotate(progress * distance * 221f, wheelX, 0.46f);
-            round(canvas, wheelX - 0.135f, 0.43f, wheelX + 0.135f, 0.49f, 0.024f, GOLD);
-            round(canvas, wheelX - 0.029f, 0.33f, wheelX + 0.029f, 0.59f, 0.024f, GOLD);
-            canvas.restoreToCount(save);
-            circle(canvas, wheelX, 0.46f, 0.056f, 0xffffe5ac);
+            float x = (i - 1) * 0.59f;
+            float hang = i == 1 ? 0.96f : 0.70f;
+            float drift = momentum * 0.12f * (float) Math.sin(rotation + i * 2f);
+            paint.setColor(0xffc69861);
+            paint.setStrokeWidth(0.021f);
+            canvas.drawLine(x * 0.87f, i == 1 ? 0.35f : 0.02f, x + drift, hang - 0.26f, paint);
+            drawStrawDiamond(canvas, x + drift, hang, 0.26f, rotation + i * 0.53f);
+            circle(canvas, x + drift, hang + 0.28f, 0.047f + momentum * 0.023f, 0xffffdf94);
         }
     }
 
-    private void drawGlobe(Canvas canvas, float facing, float progress, float settling) {
-        float stir = progress < 1f ? 0.95f : settling;
-        canvas.rotate(facing * 37f * 4f * progress * (1f - progress));
-        drawGlow(canvas, 0f, -0.09f, 1.58f, 1.49f, icy, 123);
-        circle(canvas, 0f, -0.06f, 0.98f, 0xffabd7ec);
-        circle(canvas, 0f, -0.06f, 0.91f, 0xff274c66);
-        drawGlow(canvas, -0.15f, -0.31f, 0.79f, 0.69f, icy, 124);
-        paint.setColor(0xffc1e1eb);
-        canvas.drawOval(-0.78f, 0.30f, 0.78f, 0.78f, paint);
-        round(canvas, -0.36f, -0.07f, 0.36f, 0.52f, 0.06f, 0xff8a4f44);
-        shape.reset();
-        shape.moveTo(-0.49f, -0.01f);
-        shape.lineTo(-0.04f, -0.46f);
-        shape.lineTo(0.49f, -0.01f);
-        shape.lineTo(0.35f, 0.07f);
-        shape.lineTo(-0.37f, 0.06f);
-        shape.close();
-        paint.setColor(0xffe9f6ff);
-        canvas.drawPath(shape, paint);
-        drawGlow(canvas, 0.03f, 0.26f, 0.38f, 0.40f, amber, 166);
-        round(canvas, -0.16f, 0.15f, 0.21f, 0.39f, 0.028f, 0xffffda83);
-        round(canvas, 0.01f, 0.15f, 0.054f, 0.39f, 0.010f, 0xffac5d3b);
-        for (int i = 0; i < 21; i++) {
-            float phase = (1f - stir) * (1.9f + (i % 4) * 0.63f);
-            double theta = i * GOLDEN_ANGLE + phase;
-            float orbit = 0.25f + (i % 6) * 0.101f;
-            float sx = (float) Math.cos(theta) * orbit;
-            float sy = (float) Math.sin(theta) * orbit * 0.72f * stir + (1f - stir) * 0.57f;
-            circle(canvas, sx, sy, 0.023f + (i % 3) * 0.009f, 0xeafff9ed);
+    private void drawStrawDiamond(Canvas canvas, float x, float y, float size, float angle) {
+        for (int i = 0; i < 4; i++) {
+            double phase = angle + i * Math.PI / 2;
+            float a = x + size * (float) Math.cos(phase);
+            float b = x + size * (float) Math.cos(phase + Math.PI / 2);
+            float front = (float) Math.sin(phase);
+            float level = y + size * 0.29f * front;
+            paint.setColor(front >= 0f ? 0xffffdc93 : 0xffab7144);
+            paint.setStrokeWidth(0.032f);
+            canvas.drawLine(x, y - size, a, level, paint);
+            canvas.drawLine(a, level, x, y + size, paint);
+            canvas.drawLine(a, level, b, y + size * 0.29f * (float) Math.cos(phase), paint);
         }
+        circle(canvas, x, y - size, 0.038f, GOLD);
+        circle(canvas, x, y + size, 0.045f, GOLD);
+    }
+
+    private void drawFlyingSleigh(Canvas canvas, float cx, float cy, float r, long now, boolean motion) {
+        if (!motion) {
+            drawSleigh(canvas, cx, cy - r * SLEIGH_HEIGHT, r * SLEIGH_SCALE);
+            return;
+        }
+        boolean flying = sleigh.isFlying(now);
+        sleigh.attach(cx, cy, r);
+        float t = sleigh.progress(now);
+        float x = sleigh.x(t), y = sleigh.y(t), size = sleigh.radius(t) * SLEIGH_SCALE;
+        if (flying) {
+            float tail = Math.max(0f, t - 0.21f);
+            for (int i = 1; i <= 12; i++) {
+                float u = i / 12f;
+                float time = tail + u * (t - tail);
+                float drift = size * (1f - u) * (float) Math.sin(i * 2.4f);
+                float sx = sleigh.x(time), sy = sleigh.y(time) + size * 0.46f;
+                circle(canvas, sx + drift * 0.38f, sy + drift, size * (0.024f + 0.047f * u),
+                        (Math.round(210f * u) << 24) | (i % 4 == 0 ? 0xffca76 : 0xd9f5ff));
+            }
+        } else if (sleigh.sinceLanding(now) < 320L) {
+            float arrive = sleigh.sinceLanding(now) / 320f;
+            drawGlow(canvas, x, y + size * 0.64f, size * (1.0f + arrive * 1.5f),
+                    size * 0.39f, icy, Math.round(186f * (1f - arrive)));
+        }
+        drawSleigh(canvas, x, y, size);
+    }
+
+    private void drawSleigh(Canvas canvas, float x, float y, float size) {
+        int save = canvas.save();
+        canvas.translate(x, y);
+        canvas.scale(size, size);
+        preloadSleigh();
+        if (sleighTexture != null) {
+            canvas.drawBitmap(sleighTexture, null, sleighBounds, sleighPaint);
+            canvas.restoreToCount(save);
+            return;
+        }
+        drawGlow(canvas, 0f, 0.08f, 1.86f, 1.12f, amber, 92);
+
+        drawRunner(canvas, -0.09f, 0xff9e642e);
+        drawRunner(canvas, 0.10f, GOLD);
+        gift(canvas, -1.12f, -0.29f, -0.62f, 0.20f, 0xff317e75);
+        gift(canvas, -0.99f, -0.56f, -0.59f, -0.25f, 0xffb83c53);
+        gift(canvas, -0.72f, -0.15f, -0.35f, 0.23f, 0xff476381);
+
+        // Mitre, fur beard and cloak are distinct even at dock size.
+        round(canvas, -0.35f, -0.37f, 0.40f, 0.30f, 0.18f, 0xff314a72);
+        round(canvas, -0.25f, -0.35f, 0.19f, 0.29f, 0.12f, 0xff6680a9);
+        circle(canvas, 0.07f, -0.56f, 0.20f, 0xfff4c392);
+        shape.rewind();
+        shape.moveTo(-0.12f, -0.55f);
+        shape.quadTo(-0.20f, -0.28f, 0.03f, -0.18f);
+        shape.quadTo(0.31f, -0.30f, 0.25f, -0.52f);
+        shape.quadTo(0.12f, -0.46f, -0.12f, -0.55f);
+        paint.setColor(0xfff9eee1);
+        canvas.drawPath(shape, paint);
+        circle(canvas, 0.16f, -0.58f, 0.024f, 0xff4c333d);
+        shape.rewind();
+        shape.moveTo(-0.16f, -0.65f);
+        shape.lineTo(-0.11f, -0.89f);
+        shape.lineTo(0.05f, -1.00f);
+        shape.lineTo(0.24f, -0.87f);
+        shape.lineTo(0.26f, -0.65f);
+        shape.close();
+        paint.setColor(0xffad3c4f);
+        canvas.drawPath(shape, paint);
+        round(canvas, -0.17f, -0.69f, 0.27f, -0.62f, 0.025f, GOLD);
+        round(canvas, 0.02f, -0.91f, 0.09f, -0.73f, 0.018f, GOLD);
+        round(canvas, -0.025f, -0.85f, 0.135f, -0.80f, 0.014f, GOLD);
+
+        shape.rewind();
+        shape.moveTo(-1.28f, -0.22f);
+        shape.quadTo(-1.06f, -0.35f, -0.68f, 0.06f);
+        shape.cubicTo(-0.13f, 0.30f, 0.60f, 0.15f, 0.83f, -0.06f);
+        shape.quadTo(1.03f, -0.22f, 1.18f, -0.22f);
+        shape.cubicTo(1.12f, 0.14f, 0.81f, 0.54f, 0.32f, 0.57f);
+        shape.lineTo(-0.70f, 0.57f);
+        shape.quadTo(-1.05f, 0.55f, -1.28f, -0.22f);
+        shape.close();
+        paint.setColor(0xffffffff);
+        paint.setShader(lacquer);
+        canvas.drawPath(shape, paint);
+        paint.setShader(null);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(0.049f);
+        paint.setColor(0xffffdc96);
+        canvas.drawPath(shape, paint);
+        paint.setStyle(Paint.Style.FILL);
+        for (int i = 0; i < 6; i++) {
+            circle(canvas, -0.78f + i * 0.27f, 0.37f, 0.029f, 0xffffd27d);
+        }
+        drawGlow(canvas, 0.92f, -0.09f, 0.36f, 0.32f, amber, 153);
+        circle(canvas, 0.92f, -0.09f, 0.055f, 0xffffe9b6);
+        canvas.restoreToCount(save);
+    }
+
+    private void gift(Canvas canvas, float l, float t, float r, float b, int color) {
+        round(canvas, l, t, r, b, 0.052f, color);
+        float x = (l + r) * 0.5f;
+        round(canvas, x - 0.028f, t, x + 0.028f, b, 0.01f, GOLD);
+        round(canvas, l - 0.018f, t, r + 0.018f, t + 0.067f, 0.015f, GOLD);
+    }
+
+    private void drawRunner(Canvas canvas, float offset, int color) {
+        shape.rewind();
+        shape.moveTo(-1.32f, 0.51f + offset);
+        shape.quadTo(-1.24f, 0.78f + offset, -0.80f, 0.78f + offset);
+        shape.lineTo(0.91f, 0.78f + offset);
+        shape.cubicTo(1.55f, 0.74f + offset, 1.57f, 0.25f + offset, 1.28f, 0.28f + offset);
+        shape.quadTo(1.14f, 0.31f + offset, 1.23f, 0.46f + offset);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeCap(Paint.Cap.ROUND);
-        paint.setStrokeWidth(0.087f);
-        paint.setColor(0xc8effdff);
-        canvas.drawArc(-0.81f, -0.87f, 0.81f, 0.75f, 194f, 58f, false, paint);
-        paint.setStyle(Paint.Style.FILL);
-        round(canvas, -0.77f, 0.70f, 0.77f, 1.01f, 0.10f, 0xff78253f);
-        round(canvas, -0.72f, 0.73f, 0.72f, 0.79f, 0.022f, GOLD);
-    }
-
-    private void drawPopper(Canvas canvas, float facing, float progress, float burst) {
-        if (progress < 1f) {
-            // A curled golden ribbon unwinds toward the destination.
-            shape.reset();
-            for (int i = 0; i <= 24; i++) {
-                float u = i / 24f;
-                float dx = -facing * u * (0.6f + 3.2f * progress);
-                float dy = (float) Math.sin(u * 15f + progress * 9f) * u * 0.40f;
-                if (i == 0) shape.moveTo(dx, dy);
-                else shape.lineTo(dx, dy);
-            }
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(0.115f);
-            paint.setColor(GOLD);
-            canvas.drawPath(shape, paint);
-            paint.setStyle(Paint.Style.FILL);
-        }
-        if (burst > 0f) {
-            float t = 1f - burst;
-            for (int i = 0; i < 25; i++) {
-                double theta = -Math.PI * (0.12 + (i % 11) * 0.076);
-                float flight = (0.34f + (i % 5) * 0.29f) * (0.4f + 2.35f * t);
-                float px = (float) Math.cos(theta) * flight;
-                float py = (float) Math.sin(theta) * flight + t * t * 1.32f;
-                int save = canvas.save();
-                canvas.rotate(i * 43f + 220f * t, px, py);
-                paint.setColor(CONFETTI[i % CONFETTI.length]);
-                paint.setAlpha(Math.round(242f * burst));
-                canvas.drawRoundRect(px - 0.045f, py - 0.105f, px + 0.045f, py + 0.105f,
-                        0.024f, 0.024f, paint);
-                canvas.restoreToCount(save);
-            }
-        }
-        drawGlow(canvas, 0.10f, -0.24f, 1.45f, 1.29f, amber, Math.round(94f + 65f * burst));
-        canvas.rotate(-24f * facing);
-        shape.reset();
-        shape.moveTo(-0.50f, -0.49f);
-        shape.lineTo(0.52f, -0.49f);
-        shape.lineTo(0.16f, 0.75f);
-        shape.quadTo(0.01f, 0.89f, -0.17f, 0.75f);
-        shape.close();
-        paint.setColor(0xffbd3152);
+        paint.setStrokeWidth(0.072f);
+        paint.setColor(color);
         canvas.drawPath(shape, paint);
-        paint.setColor(GOLD);
-        canvas.drawOval(-0.52f, -0.67f, 0.54f, -0.35f, paint);
-        paint.setColor(0xff67293e);
-        canvas.drawOval(-0.39f, -0.61f, 0.41f, -0.42f, paint);
-        round(canvas, -0.30f, 0.12f, 0.31f, 0.27f, 0.035f, GOLD);
-        round(canvas, -0.21f, 0.44f, 0.22f, 0.52f, 0.027f, 0xffffe7a8);
+        canvas.drawLine(-0.59f, 0.42f, -0.47f, 0.78f + offset, paint);
+        canvas.drawLine(0.46f, 0.43f, 0.58f, 0.78f + offset, paint);
+        paint.setStyle(Paint.Style.FILL);
     }
 
     private void circle(Canvas canvas, float cx, float cy, float radius, int color) {

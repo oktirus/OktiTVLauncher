@@ -43,6 +43,7 @@ public class FocusOverlayView extends View {
     private boolean lastUnderlayVisible = false;
     private String lastUnderlayEffectId = null;
     private View targetView = null;
+    private ViewGroup targetGroup;
     private View lastDrawnMascotTarget = null;
     private float lastMascotTargetX = -1f;
     private float lastMascotTargetY = -1f;
@@ -116,7 +117,9 @@ public class FocusOverlayView extends View {
         if (underlayView == null) return;
         boolean vis = !disposed && driver != null && driver.isElevatedAboveDock(effectId)
                 && currentAlpha > 0.02f && currentCx > 0f && currentCy > 0f && currentR > 0f;
-        if (vis == lastUnderlayVisible
+        boolean animated = vis && motionEnabled && driver.hasAnimatedUnderlay(effectId)
+                && !driver.isEffectIdle(effectId, SystemClock.uptimeMillis() - startTimeMs);
+        if (!animated && vis == lastUnderlayVisible
                 && (!vis || (Math.abs(currentCx - lastUnderlayCx) < 0.25f
                 && Math.abs(currentCy - lastUnderlayCy) < 0.25f
                 && Math.abs(currentR - lastUnderlayR) < 0.25f
@@ -143,6 +146,11 @@ public class FocusOverlayView extends View {
 
     public FocusEffectDriver getDriver() {
         return driver;
+    }
+
+    /** Defines a shared surface for cards distributed across separate rows. */
+    public void setTargetGroup(ViewGroup group) {
+        targetGroup = group;
     }
 
     public void setEffectId(String effectId) {
@@ -209,15 +217,14 @@ public class FocusOverlayView extends View {
                 float scale = driver != null ? driver.getTechniqueScale(effectId) : 1.0f;
                 float newTargetR = baseR * scale;
 
-                if (currentCx > 0f && currentCy > 0f && motionEnabled) {
+                if (previousCard != null && currentCx > 0f && currentCy > 0f && motionEnabled) {
                     // Elevated effects snap to the measured icon. Keep successive trail
                     // endpoints accurate even if another D-pad event arrives before onDraw.
-                    boolean anchored = previousCard != null && driver != null
-                            && driver.isElevatedAboveDock(effectId);
+                    boolean anchored = driver != null && driver.isElevatedAboveDock(effectId);
                     float fromX = anchored ? targetCx : currentCx;
                     float fromY = anchored ? targetCy : currentCy;
                     float dist = (float) Math.hypot(newTargetX - fromX, newTargetY - fromY);
-                    if (dist > 10f) {
+                    if (dist > 10f && driver != null && driver.usesFocusTrail(effectId)) {
                         Trail t = new Trail();
                         t.ax = fromX;
                         t.ay = fromY;
@@ -269,9 +276,9 @@ public class FocusOverlayView extends View {
     public void clearTarget() {
         targetView = null;
         resetMascotTracking();
+        activeTrails.clear();
         if (!motionEnabled) {
             currentAlpha = 0f;
-            activeTrails.clear();
         }
         syncLoop();
         invalidateUnderlay();
@@ -290,7 +297,8 @@ public class FocusOverlayView extends View {
             float dy = Math.abs(targetCy - lastMascotTargetY);
             boolean sameDock = previous != null && targetView != null
                     && previous.isAttachedToWindow()
-                    && previous.getParent() == targetView.getParent();
+                    && (previous.getParent() == targetView.getParent()
+                    || (isInTargetGroup(previous) && isInTargetGroup(targetView)));
             boolean nearby = sameDock && ("golden_snitch".equals(effectId)
                     || (driver != null && driver.allowsLongDockHop(effectId))
                     || (dx <= 1.5f * Math.max(previous.getWidth(), targetView.getWidth())
@@ -304,6 +312,14 @@ public class FocusOverlayView extends View {
         lastDrawnMascotTarget = targetView;
         lastMascotTargetX = targetCx;
         lastMascotTargetY = targetCy;
+    }
+
+    private boolean isInTargetGroup(View view) {
+        if (targetGroup == null) return false;
+        for (android.view.ViewParent parent = view.getParent(); parent != null; parent = parent.getParent()) {
+            if (parent == targetGroup) return true;
+        }
+        return false;
     }
 
     private static View findEmblemView(View root) {

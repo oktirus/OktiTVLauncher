@@ -24,6 +24,9 @@ public interface FocusEffectDriver {
     /** Whether a mascot may travel past intervening cards in the same dock. */
     default boolean allowsLongDockHop(String effectId) { return false; }
 
+    /** Whether the overlay should enqueue its independent, decaying focus-to-focus trail. */
+    default boolean usesFocusTrail(String effectId) { return true; }
+
     /** Per-effect radius multiplier relative to emblem base radius (min(w, h) * 0.45f). */
     default float getTechniqueScale(String effectId) {
         return 1.0f;
@@ -39,6 +42,9 @@ public interface FocusEffectDriver {
 
     /** Draws selection ring / summoning seal strictly BEHIND the dock icon for elevated mascots. */
     default void drawUnderlay(Canvas canvas, String effectId, float cx, float cy, float r) {}
+
+    /** Whether the underlay changes while the overlay's effect is animating. */
+    default boolean hasAnimatedUnderlay(String effectId) { return false; }
 
     /** Draws a motion trail between two dock icon centers when focus moves rapidly across cards. */
     default void drawTrail(Canvas canvas, String effectId, float ax, float ay, float bx, float by,

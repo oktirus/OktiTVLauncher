@@ -38,7 +38,7 @@ import java.util.Locale;
 public class SettingsPanel extends FrameLayout {
     public interface OnSettingsActionListener {
         void onThemeStoreRequested();
-        void onEffectsRequested();
+        void onEffectsRequested(View opener);
         void onAmbientRequested();
         void onMotionChanged(boolean enabled);
         void onRotationChanged(int seconds);
@@ -50,6 +50,7 @@ public class SettingsPanel extends FrameLayout {
         void onRefreshAppsRequested();
         void onResourcesChanged(boolean enabled);
         void onCloseRequested();
+        default void onAboutRequested() {}
     }
 
     private final PreferencesManager prefs;
@@ -57,6 +58,8 @@ public class SettingsPanel extends FrameLayout {
     private final SideSheetContainer sheetContainer;
     private final ScrollView scrollView;
     private final LinearLayout mainMenu;
+    private final boolean konoha;
+    private final String mainTitle;
     private LinearLayout audioPage;
     private LinearLayout activePage;
     private View openedGroupButton;
@@ -67,6 +70,7 @@ public class SettingsPanel extends FrameLayout {
     private TextView homeRedirectValueText;
     private TextView updateValueText;
     private TextView musicCountdown;
+    private TextView techniquePreviewLabel;
     private final Runnable musicCountdownTick = this::refreshMusicCountdown;
 
     private OnSettingsActionListener listener;
@@ -76,8 +80,11 @@ public class SettingsPanel extends FrameLayout {
         this.prefs = prefs;
         this.audioController = audioController;
         ActiveTheme theme = ActiveTheme.current();
+        konoha = "naruto".equals(theme.descriptor().id);
+        mainTitle = konoha ? "Шлях ніндзя" : theme.strings().settingsTitle;
 
-        sheetContainer = new SideSheetContainer(context, false, theme.strings().appTitle, theme.strings().settingsTitle);
+        sheetContainer = new SideSheetContainer(context, false,
+                konoha ? "Архів Конохи" : theme.strings().appTitle, mainTitle);
         sheetContainer.setOnCloseListener(() -> {
             if (!goBackToMainMenu() && listener != null) {
                 listener.onCloseRequested();
@@ -91,7 +98,7 @@ public class SettingsPanel extends FrameLayout {
 
         mainMenu = createPage();
         buildSettingsGroups(context);
-        showPage(mainMenu, theme.strings().settingsTitle);
+        showPage(mainMenu, mainTitle);
 
         sheetContainer.setBodyView(scrollView);
         addView(sheetContainer, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
@@ -104,17 +111,18 @@ public class SettingsPanel extends FrameLayout {
     /** Refreshes dynamic subtitles and returns cleanly to the main settings list before showing. */
     public void refreshState() {
         if (effectsValueText != null) effectsValueText.setText(findTechniqueName(prefs.getTechnique()));
+        if (techniquePreviewLabel != null) techniquePreviewLabel.setText(findTechniqueName(prefs.getTechnique()));
         if (audioGroupValueText != null) audioGroupValueText.setText(prefs.isAudioEnabled() ? "Увімкнено" : "Вимкнено");
         if (activePage != mainMenu) {
             removeCallbacks(musicCountdownTick);
-            showPage(mainMenu, ActiveTheme.current().strings().settingsTitle);
+            showPage(mainMenu, mainTitle);
         }
     }
 
     public boolean goBackToMainMenu() {
         if (activePage != mainMenu) {
             removeCallbacks(musicCountdownTick);
-            showPage(mainMenu, ActiveTheme.current().strings().settingsTitle);
+            showPage(mainMenu, mainTitle);
             if (openedGroupButton != null) openedGroupButton.requestFocus();
             return true;
         }
@@ -206,18 +214,21 @@ public class SettingsPanel extends FrameLayout {
 
         // 1. Themes & Appearance
         LinearLayout appearance = createPage();
-        addGroup("Оформлення та теми", theme.descriptor().name, appearance);
+        addGroup(konoha ? "Вигляд" : "Оформлення та теми", theme.descriptor().name, appearance);
 
-        appearance.addView(createLinkRow("Магазин тем", theme.descriptor().name, v -> {
+        View storeRow = createLinkRow("Магазин тем", theme.descriptor().name, v -> {
             if (listener != null) listener.onThemeStoreRequested();
-        }));
-        appearance.addView(createLinkRowWithRef("Ефекти фокусу", findTechniqueName(prefs.getTechnique()),
+        });
+        if (!konoha) appearance.addView(storeRow);
+        appearance.addView(createLinkRowWithRef(konoha ? "Техніка навігації" : "Ефекти фокусу",
+                findTechniqueName(prefs.getTechnique()),
                 ref -> effectsValueText = ref, v -> {
-            if (listener != null) listener.onEffectsRequested();
+            if (listener != null) listener.onEffectsRequested(v);
         }));
 
         OktiSwitch motionSwitch = new OktiSwitch(context);
-        appearance.addView(createSwitchRow("Живий фон", "Паралакс, частинки та рухомі ефекти фокусу.",
+        appearance.addView(createSwitchRow(konoha ? "Живий світ" : "Живий фон",
+                konoha ? "Листя, паралакс, сліди чакри та рухомі печатки." : "Паралакс, частинки та рухомі ефекти фокусу.",
                 motionSwitch, prefs.isMotionEnabled(), (sw, checked) -> {
                     prefs.setMotionEnabled(checked);
                     audioController.playUiSound();
@@ -232,9 +243,10 @@ public class SettingsPanel extends FrameLayout {
         setupIdleSpinner(idleSpinner);
         appearance.addView(createSpinnerRow("Режим спокою", "Автоматичний перехід у режим годинника й цитат.", idleSpinner));
 
-        appearance.addView(createLinkRow("Увімкнути режим спокою", "Зараз", v -> {
+        View ambientRow = createLinkRow(konoha ? "Тиха мить" : "Увімкнути режим спокою", konoha ? "Увійти" : "Зараз", v -> {
             if (listener != null) listener.onAmbientRequested();
-        }));
+        });
+        appearance.addView(konoha ? storeRow : ambientRow);
 
         // 2. Audio & Music
         LinearLayout audio = createPage();
@@ -243,7 +255,8 @@ public class SettingsPanel extends FrameLayout {
                 ref -> audioGroupValueText = ref, audio);
 
         OktiSwitch audioSwitch = new OktiSwitch(context);
-        audio.addView(createSwitchRow("Звуки інтерфейсу", "Фокус, підтвердження запуску та мінігра.",
+        audio.addView(createSwitchRow(konoha ? "Звуки технік" : "Звуки інтерфейсу",
+                konoha ? "Чакра, печатки та ефекти мінігри." : "Фокус, підтвердження запуску та мінігра.",
                 audioSwitch, prefs.isAudioEnabled(), (sw, checked) -> {
                     prefs.setAudioEnabled(checked);
                     if (audioGroupValueText != null) audioGroupValueText.setText(checked ? "Увімкнено" : "Вимкнено");
@@ -256,7 +269,8 @@ public class SettingsPanel extends FrameLayout {
         if (!CatalogData.getHighlightSounds().isEmpty()) {
             Spinner soundSpinner = createStyledSpinner(context);
             setupHighlightSoundSpinner(soundSpinner);
-            audio.addView(createSpinnerRow("Звук виділення", "Звук переміщення фокусу між картками.", soundSpinner));
+            View highlightRow = createSpinnerRow("Звук виділення", "Звук переміщення фокусу між картками.", soundSpinner);
+            audio.addView(highlightRow, konoha ? 0 : audio.getChildCount());
         }
 
         OktiSeekBar fxBar = new OktiSeekBar(context);
@@ -264,7 +278,8 @@ public class SettingsPanel extends FrameLayout {
                 fxBar, (int) (prefs.getVolume() * 100), (sb, val) -> prefs.setVolume(val / 100f)));
 
         OktiSwitch musicSwitch = new OktiSwitch(context);
-        audio.addView(createSwitchRow("Фонова музика", "Атмосферні треки активної теми.",
+        audio.addView(createSwitchRow(konoha ? "Музика Naruto" : "Фонова музика",
+                konoha ? "Офіційні прев’ю Naruto OST." : "Атмосферні треки активної теми.",
                 musicSwitch, prefs.isAmbienceEnabled(), (sw, checked) -> {
                     prefs.setAmbienceEnabled(checked);
                     audioController.updateMusic();
@@ -274,10 +289,12 @@ public class SettingsPanel extends FrameLayout {
         if (!CatalogData.getMusicTracks().isEmpty()) {
             Spinner musicSpinner = createStyledSpinner(context);
             setupMusicSpinner(musicSpinner);
-            audio.addView(createSpinnerRow("Мелодія", "Обраний трек активної теми.", musicSpinner));
+            audio.addView(createSpinnerRow(konoha ? "Початковий трек" : "Мелодія",
+                    konoha ? "Naruto OST · MUSASHI PROJECT" : "Обраний трек активної теми.", musicSpinner));
 
             OktiSwitch rotMusicSwitch = new OktiSwitch(context);
-            audio.addView(createSwitchRow("Чергування мелодій", "Плавний crossfade між треками теми.",
+            audio.addView(createSwitchRow(konoha ? "Автоматично змінювати музику" : "Чергування мелодій",
+                    "Плавний перехід між треками.",
                     rotMusicSwitch, prefs.isMusicRotationEnabled(), (sw, checked) -> {
                         prefs.setMusicRotationEnabled(checked);
                         audioController.updateMusic();
@@ -299,11 +316,25 @@ public class SettingsPanel extends FrameLayout {
                     audioController.updateMusic();
                 }));
 
+        if (konoha) {
+            audio.addView(createLinkRow("Прослухати звук виділення", "Прослухати", v -> {
+                if (!audioSwitch.isChecked()) audioSwitch.toggle();
+                audioController.stopTechniquePreview();
+                audioController.playFocusSound();
+            }));
+            audio.addView(createLinkRowWithRef("Прослухати техніку", findTechniqueName(prefs.getTechnique()),
+                    ref -> techniquePreviewLabel = ref, v -> {
+                        if (!audioSwitch.isChecked()) audioSwitch.toggle();
+                        audioController.playTechniquePreview(prefs.getTechnique());
+                    }));
+        }
+
         // 3. TV & HOME
         LinearLayout tv = createPage();
-        addGroup("Телевізор і HOME", "Домашній екран та застосунки", tv);
+        addGroup(konoha ? "Домашній екран" : "Телевізор і HOME", "Домашній екран та застосунки", tv);
 
-        View homeRow = createLinkRowWithRef("Домашній екран", "Перевірка…", ref -> homeScreenValueText = ref, v -> {
+        View homeRow = createLinkRowWithRef(konoha ? "Основний лаунчер" : "Домашній екран",
+                "Перевірка…", ref -> homeScreenValueText = ref, v -> {
             if (listener != null) listener.onHomeScreenRequested();
         });
         tv.addView(homeRow);
@@ -313,22 +344,35 @@ public class SettingsPanel extends FrameLayout {
         });
         tv.addView(redirectRow);
 
-        tv.addView(createLinkRow("Оновити список застосунків", "Пересканувати", v -> {
+        LinearLayout androidSettings = konoha ? createPage() : tv;
+        View refreshApps = createLinkRow(konoha ? "Оновити архів застосунків" : "Оновити список застосунків",
+                "Пересканувати", v -> {
             if (listener != null) listener.onRefreshAppsRequested();
-        }));
-        tv.addView(createLinkRow("Wi-Fi телевізора", "Відкрити", v -> {
+        });
+        View wifi = createLinkRow(konoha ? "Налаштування мережі та Wi-Fi" : "Wi-Fi телевізора", "Відкрити", v -> {
             if (listener != null) listener.onSystemSettingsRequested("wifi");
-        }));
-        tv.addView(createLinkRow("Системні налаштування", "Відкрити", v -> {
+        });
+        View device = createLinkRow(konoha ? "Налаштування Android TV" : "Системні налаштування", "Відкрити", v -> {
             if (listener != null) listener.onSystemSettingsRequested("system");
-        }));
+        });
+        if (konoha) {
+            addGroup("Система", "Android TV і мережа", androidSettings);
+            androidSettings.addView(device);
+            androidSettings.addView(wifi);
+            androidSettings.addView(refreshApps);
+        } else {
+            tv.addView(refreshApps);
+            tv.addView(wifi);
+            tv.addView(device);
+        }
 
         // 4. System & Updates
         LinearLayout sys = createPage();
-        addGroup("Система й оновлення", "CPU/RAM, версія Okti TV", sys);
+        addGroup(konoha ? "Про Коноху та ресурси" : "Система й оновлення", "CPU/RAM, версія Okti TV", sys);
 
         OktiSwitch resSwitch = new OktiSwitch(context);
-        sys.addView(createSwitchRow("Монітор ресурсів", "Показувати CPU та RAM лаунчера на головному екрані.",
+        sys.addView(createSwitchRow(konoha ? "Показувати CPU та RAM" : "Монітор ресурсів",
+                "Використання ресурсів лаунчером на головному екрані.",
                 resSwitch, prefs.shouldShowResources(), (sw, checked) -> {
                     prefs.setShowResources(checked);
                     if (listener != null) listener.onResourcesChanged(checked);
@@ -337,7 +381,13 @@ public class SettingsPanel extends FrameLayout {
         View updRow = createLinkRowWithRef("Оновлення Okti TV", "Перевірити", ref -> updateValueText = ref, v -> {
             if (listener != null) listener.onUpdatesRequested();
         });
-        sys.addView(updRow);
+        sys.addView(updRow, konoha ? 0 : sys.getChildCount());
+        if (konoha) {
+            sys.addView(createLinkRow("Про застосунок", "Довідка", v -> {
+                if (listener != null) listener.onAboutRequested();
+            }));
+            mainMenu.addView(ambientRow);
+        }
     }
 
     private View createLinkRow(String title, String value, OnClickListener click) {
@@ -657,14 +707,16 @@ public class SettingsPanel extends FrameLayout {
         List<String> labels = new ArrayList<>();
         for (MusicTrack mt : tracks) labels.add(mt.getTitle());
         sp.setAdapter(createAdapter(labels));
-        String cur = prefs.getMusicTrack();
+        String cur = audioController.displayedMusicTrack();
         for (int i = 0; i < tracks.size(); i++) if (tracks.get(i).getId().equals(cur)) sp.setSelection(i, false);
         sp.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            private String shownTrack = cur;
+
             @Override public void onItemSelected(AdapterView<?> parent, View view, int pos, long id) {
                 String chosen = tracks.get(pos).getId();
-                if (!chosen.equals(prefs.getMusicTrack())) {
-                    prefs.setMusicTrack(chosen);
-                    audioController.updateMusic();
+                if (!chosen.equals(shownTrack)) {
+                    shownTrack = chosen;
+                    audioController.selectMusicTrack(chosen);
                     refreshMusicCountdown();
                 }
             }

@@ -1,6 +1,7 @@
 package ua.oktirus.tv.okti.store;
 
 import android.content.Context;
+import android.content.ContextWrapper;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -82,6 +83,33 @@ public class ThemeInstallerSecurityTest {
                 {"scenes/s1.jpg", "fakejpg"}
         });
         assertThrows(IOException.class, () -> ThemeInstaller.installFromZipFile(context, zip, null));
+    }
+
+    @Test
+    public void rollsBackStagedUpgradeWhenCancelledBeforeCommit() throws Exception {
+        String id = "cancelled_upgrade";
+        File oldZip = createZip("old.zip", new String[][]{
+                {"theme.json", minimalThemeJson(id, 1)}, {"scenes/s1.jpg", "old asset"}
+        });
+        ThemeInstaller.installFromZipFile(context, oldZip, null);
+        File updateZip = createZip("update.zip", new String[][]{
+                {"theme.json", minimalThemeJson(id, 2)}, {"scenes/s1.jpg", "new asset"}
+        });
+        ThemeInstaller.Installation installation = new ThemeInstaller.Installation();
+        File root = ThemeManager.getThemesRootDir(context);
+        Context cancellingContext = new ContextWrapper(context) {
+            @Override public Context getApplicationContext() { return this; }
+            @Override public File getFilesDir() {
+                File[] staging = root.listFiles(f -> f.getName().endsWith(".staging"));
+                if (staging != null && staging.length > 0) assertTrue(installation.cancel());
+                return super.getFilesDir();
+            }
+        };
+
+        assertThrows(IOException.class,
+                () -> ThemeInstaller.installFromZipFile(cancellingContext, updateZip, null, installation));
+        assertEquals(0, root.listFiles(f -> f.getName().endsWith(".staging")).length);
+        assertEquals(1, ThemeManager.loadAndActivate(context, id).descriptor().version);
     }
 
     @Test

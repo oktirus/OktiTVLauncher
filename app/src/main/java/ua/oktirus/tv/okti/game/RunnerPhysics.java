@@ -112,8 +112,13 @@ public class RunnerPhysics {
     public static Pose poseFor(RunnerPhysics run) {
         RunnerConfig.HeroDef def = run.getHeroDef();
         double rate = def.cadence * Math.sqrt(run.speed / 360.0);
-        if (run.y > 1.0) {
-            return new Pose(4, "jump", 0.0);
+        if (run.y > 1.0 || (def.animatedJump && run.vy < 0.0)) {
+            // The second row of an animated jump atlas is takeoff, idle, apex, landing.
+            int frame = 4;
+            if (def.animatedJump && run.vy >= -420.0) {
+                frame = run.vy <= 310.0 ? 6 : 7;
+            }
+            return new Pose(frame, "jump", 0.0);
         }
         if (run.duck > 0.0) {
             double progress = Math.max(0.0, Math.min(0.999, 1.0 - run.duck / 0.72));

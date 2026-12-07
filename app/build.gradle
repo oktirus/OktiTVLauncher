@@ -2,6 +2,9 @@ plugins {
     id 'com.android.application'
 }
 
+def packedThemesDir = System.getProperty('okti.packedThemesDir', '')
+def themeSourcesDir = rootProject.file('theme-sources')
+
 android {
     namespace 'ua.oktirus.tv.okti'
     compileSdk 34
@@ -10,8 +13,8 @@ android {
         applicationId 'ua.oktirus.tv.okti'
         minSdk 26
         targetSdk 34
-        versionCode 2
-        versionName '1.1.0'
+        versionCode 5
+        versionName '1.4.0'
         testInstrumentationRunner "android.support.test.runner.AndroidJUnitRunner"
     }
 
@@ -33,8 +36,15 @@ android {
         unitTests.returnDefaultValues = true
         unitTests.includeAndroidResources = true
         unitTests.all {
+            if (packedThemesDir) {
+                inputs.files(rootProject.fileTree(packedThemesDir) { include 'theme-*.zip' })
+                inputs.files(rootProject.fileTree(themeSourcesDir) {
+                    include '*/theme.json', '*/assets/**', '*/icons/**'
+                })
+            }
             jvmArgs '-Dfile.encoding=UTF-8',
-                    "-Dokti.packedThemesDir=${System.getProperty('okti.packedThemesDir', '')}",
+                    "-Dokti.packedThemesDir=${packedThemesDir}",
+                    "-Dokti.themeSourcesDir=${themeSourcesDir.absolutePath}",
                     '--add-opens=java.base/java.lang=ALL-UNNAMED',
                     '--add-opens=java.base/java.util=ALL-UNNAMED',
                     '--add-opens=java.base/java.io=ALL-UNNAMED',

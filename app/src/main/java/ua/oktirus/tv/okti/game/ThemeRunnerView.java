@@ -224,21 +224,32 @@ public class ThemeRunnerView extends View {
     }
 
     public void selectHero(String heroId) {
-        if (heroId == null || heroId.equals(runner.hero) || "running".equals(runner.status)) return;
-        runner.setHero(heroId);
-        envRenderer.resetParticles();
-        prefs.setRunnerHero(runner.hero);
-        loadHeroBitmaps(runner.hero);
-        playCue(RunnerCue.HERO);
-        invalidate();
+        if (heroId == null || !canChangeHero()) return;
+        String next = config.findHero(heroId).id;
+        if (next.equals(runner.hero)) return;
+        persistBestIfScored();
+        runner.setHero(next);
+        resetForSelectedHero();
     }
 
     public void cycleHero(int delta) {
-        if (config.heroes.size() <= 1 || "running".equals(runner.status)) return;
-        String next = runner.cycleHero(delta);
+        if (!canChangeHero() || delta % config.heroes.size() == 0) return;
+        persistBestIfScored();
+        runner.cycleHero(delta);
+        resetForSelectedHero();
+    }
+
+    private boolean canChangeHero() {
+        return "ready".equals(runner.status) || "over".equals(runner.status);
+    }
+
+    private void resetForSelectedHero() {
+        if (stopSoundsCallback != null) stopSoundsCallback.run();
+        runner.reset();
+        lastCleared = 0;
         envRenderer.resetParticles();
-        prefs.setRunnerHero(next);
-        loadHeroBitmaps(next);
+        prefs.setRunnerHero(runner.hero);
+        loadHeroBitmaps(runner.hero);
         playCue(RunnerCue.HERO);
         invalidate();
     }
@@ -356,6 +367,10 @@ public class ThemeRunnerView extends View {
             if (event.getRepeatCount() == 0 && onExitListener != null) onExitListener.run();
             return true;
         }
+        if (keyCode == KeyEvent.KEYCODE_MENU) {
+            if (event.getRepeatCount() == 0) togglePause();
+            return true;
+        }
         if (event.getRepeatCount() > 0) {
             if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
                     || keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN
@@ -366,11 +381,11 @@ public class ThemeRunnerView extends View {
             }
         }
         if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
-            if (!"running".equals(runner.status)) cycleHero(-1);
+            cycleHero(-1);
             return true;
         }
         if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
-            if (!"running".equals(runner.status)) cycleHero(1);
+            cycleHero(1);
             return true;
         }
         if (keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || keyCode == KeyEvent.KEYCODE_P) {
@@ -421,7 +436,7 @@ public class ThemeRunnerView extends View {
             }
             for (int i = 0; i < heroTabs.size() && i < config.heroes.size(); i++) {
                 if (heroTabs.get(i).contains(x, y)) {
-                    if (!"running".equals(runner.status)) selectHero(config.heroes.get(i).id);
+                    selectHero(config.heroes.get(i).id);
                     return true;
                 }
             }

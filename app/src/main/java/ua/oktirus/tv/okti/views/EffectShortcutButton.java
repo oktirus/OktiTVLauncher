@@ -26,6 +26,7 @@ public class EffectShortcutButton extends LinearLayout {
     private final RectF borderRect = new RectF();
     private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final boolean konoha;
 
     private int dotColor;
 
@@ -37,6 +38,7 @@ public class EffectShortcutButton extends LinearLayout {
         super(context, attrs);
         ActiveTheme theme = ActiveTheme.current();
         ThemePalette pal = theme.palette();
+        konoha = "naruto".equals(theme.descriptor().id);
         this.dotColor = pal.accent;
 
         setOrientation(HORIZONTAL);
@@ -46,13 +48,13 @@ public class EffectShortcutButton extends LinearLayout {
         setClickable(true);
         setWillNotDraw(false);
 
-        int padH = ActiveTheme.dp(context, 10);
-        int padV = ActiveTheme.dp(context, 5);
+        int padH = ActiveTheme.dp(context, konoha ? 6 : 10);
+        int padV = ActiveTheme.dp(context, konoha ? 4 : 5);
         setPadding(padH, padV, padH, padV);
 
         bgPaint.setStyle(Paint.Style.FILL);
         borderPaint.setStyle(Paint.Style.STROKE);
-        borderPaint.setStrokeWidth(ActiveTheme.dp(context, 1.2f));
+        borderPaint.setStrokeWidth(ActiveTheme.dp(context, konoha ? 1f : 1.2f));
         borderPaint.setColor(pal.accent);
 
         dotView = new View(context) {
@@ -63,21 +65,22 @@ public class EffectShortcutButton extends LinearLayout {
                 canvas.drawCircle(getWidth() / 2f, getHeight() / 2f, getWidth() / 2f, p);
             }
         };
-        int dotSize = ActiveTheme.dp(context, 7);
+        int dotSize = ActiveTheme.dp(context, konoha ? 6 : 7);
         addView(dotView, new LayoutParams(dotSize, dotSize));
 
         nameView = new TextView(context);
         nameView.setTypeface(theme.getUi());
-        nameView.setTextColor(pal.mutedLight);
-        nameView.setTextSize(11.5f);
+        nameView.setTextColor(konoha ? 0xffd9d7bf : pal.mutedLight);
+        nameView.setTextSize(konoha ? 11f : 11.5f);
         LayoutParams nLp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        nLp.setMargins(ActiveTheme.dp(context, 7), 0, ActiveTheme.dp(context, 7), 0);
+        int gap = ActiveTheme.dp(context, konoha ? 6 : 7);
+        nLp.setMargins(gap, 0, gap, 0);
         addView(nameView, nLp);
 
         iconView = new GlyphIconView(context);
         iconView.setGlyph(GlyphIconView.Glyph.EFFECTS);
         iconView.setIconColor(pal.accent);
-        int sSize = ActiveTheme.dp(context, 15);
+        int sSize = ActiveTheme.dp(context, konoha ? 16 : 15);
         addView(iconView, new LayoutParams(sSize, sSize));
     }
 
@@ -91,7 +94,7 @@ public class EffectShortcutButton extends LinearLayout {
         nameView.setText(name);
         this.dotColor = color;
         iconView.setIconColor(color);
-        borderPaint.setColor(color);
+        if (!konoha) borderPaint.setColor(color);
         dotView.invalidate();
         invalidate();
     }
@@ -101,8 +104,10 @@ public class EffectShortcutButton extends LinearLayout {
         ThemePalette pal = ActiveTheme.current().palette();
         float s = borderPaint.getStrokeWidth();
         borderRect.set(s, s, getWidth() - s, getHeight() - s);
-        float r = getHeight() / 2f;
-        if (isFocused()) {
+        float r = konoha ? ActiveTheme.dp(getContext(), 4) : getHeight() / 2f;
+        if (konoha) {
+            if (isFocused()) canvas.drawRoundRect(borderRect, r, r, borderPaint);
+        } else if (isFocused()) {
             bgPaint.setColor(Color.argb(184, Color.red(pal.buttonFocus), Color.green(pal.buttonFocus), Color.blue(pal.buttonFocus)));
             canvas.drawRoundRect(borderRect, r, r, bgPaint);
             canvas.drawRoundRect(borderRect, r, r, borderPaint);

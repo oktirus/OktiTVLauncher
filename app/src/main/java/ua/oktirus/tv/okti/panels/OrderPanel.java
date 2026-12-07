@@ -11,6 +11,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import ua.oktirus.tv.okti.R;
 import ua.oktirus.tv.okti.apps.AppManager;
 import ua.oktirus.tv.okti.model.AppItem;
 import ua.oktirus.tv.okti.theme.ActiveTheme;
@@ -25,11 +26,13 @@ public class OrderPanel extends FrameLayout {
     public interface OnOrderChangedListener {
         void onOrderChanged();
         void onCloseRequested();
+        void onBackToLibraryRequested();
     }
 
     private final AppManager appManager;
     private final SideSheetContainer sheet;
     private final LinearLayout listHost;
+    private final TextView backToLibrary;
     private OnOrderChangedListener listener;
 
     public OrderPanel(Context context, AppManager appManager) {
@@ -48,7 +51,28 @@ public class OrderPanel extends FrameLayout {
         scroll.setFocusableInTouchMode(false);
         listHost = new LinearLayout(context);
         listHost.setOrientation(LinearLayout.VERTICAL);
-        scroll.addView(listHost, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        LinearLayout content = new LinearLayout(context);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.addView(listHost, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        backToLibrary = new TextView(context);
+        backToLibrary.setId(View.generateViewId());
+        backToLibrary.setText(R.string.order_back_to_library);
+        backToLibrary.setTextColor(theme.palette().gold);
+        backToLibrary.setTextSize(13);
+        backToLibrary.setTypeface(theme.getUiBold());
+        backToLibrary.setPadding(0, ActiveTheme.dp(context, 18), 0, ActiveTheme.dp(context, 24));
+        backToLibrary.setFocusable(true);
+        backToLibrary.setFocusableInTouchMode(true);
+        backToLibrary.setNextFocusLeftId(backToLibrary.getId());
+        backToLibrary.setNextFocusRightId(backToLibrary.getId());
+        backToLibrary.setNextFocusDownId(backToLibrary.getId());
+        backToLibrary.setOnClickListener(v -> {
+            if (listener != null) listener.onBackToLibraryRequested();
+        });
+        backToLibrary.setOnFocusChangeListener((v, focused) ->
+                backToLibrary.setTextColor(focused ? theme.palette().accent : theme.palette().gold));
+        content.addView(backToLibrary);
+        scroll.addView(content, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
         sheet.setBodyView(scroll);
         addView(sheet, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
@@ -60,6 +84,10 @@ public class OrderPanel extends FrameLayout {
     }
 
     public void rebuild(String focusPackage) {
+        rebuild(focusPackage, 0);
+    }
+
+    private void rebuild(String focusPackage, int moveDirection) {
         listHost.removeAllViews();
         Context ctx = getContext();
         ActiveTheme theme = ActiveTheme.current();
@@ -74,8 +102,9 @@ public class OrderPanel extends FrameLayout {
             empty.setTextSize(14);
             listHost.addView(empty);
             View closeBtn = sheet.getCloseButton();
-            closeBtn.setNextFocusDownId(closeBtn.getId());
-            if (focusPackage != null) closeBtn.requestFocus();
+            closeBtn.setNextFocusDownId(backToLibrary.getId());
+            backToLibrary.setNextFocusUpId(closeBtn.getId());
+            if (focusPackage != null) backToLibrary.requestFocus();
             return;
         }
 
@@ -113,7 +142,7 @@ public class OrderPanel extends FrameLayout {
             upBtn.setAlpha(canUp ? 1f : 0.35f);
             upBtn.setOnClickListener(v -> {
                 if (appManager.moveFavorite(app.getPackageName(), -1)) {
-                    rebuild(app.getPackageName());
+                    rebuild(app.getPackageName(), -1);
                     if (listener != null) listener.onOrderChanged();
                 }
             });
@@ -131,7 +160,7 @@ public class OrderPanel extends FrameLayout {
             dlp.leftMargin = ActiveTheme.dp(ctx, 6);
             downBtn.setOnClickListener(v -> {
                 if (appManager.moveFavorite(app.getPackageName(), 1)) {
-                    rebuild(app.getPackageName());
+                    rebuild(app.getPackageName(), 1);
                     if (listener != null) listener.onOrderChanged();
                 }
             });
@@ -172,7 +201,9 @@ public class OrderPanel extends FrameLayout {
             listHost.addView(row, rowLp);
 
             if (app.getPackageName().equals(focusPackage)) {
-                toFocus = upBtn.isEnabled() ? upBtn : (downBtn.isEnabled() ? downBtn : delBtn);
+                if (moveDirection > 0 && canDown) toFocus = downBtn;
+                else if (canUp) toFocus = upBtn;
+                else toFocus = canDown ? downBtn : delBtn;
             }
         }
         View closeBtn = sheet.getCloseButton();
@@ -186,10 +217,11 @@ public class OrderPanel extends FrameLayout {
                 if (v.isFocusable() && v.isEnabled()) v.setNextFocusUpId(closeBtn.getId());
             }
             View lastRow = listHost.getChildAt(listHost.getChildCount() - 1);
+            backToLibrary.setNextFocusUpId(rowFirstButtons.get(rowFirstButtons.size() - 1).getId());
             java.util.ArrayList<View> lastRowFocusables = new java.util.ArrayList<>();
             lastRow.addFocusables(lastRowFocusables, View.FOCUS_FORWARD);
             for (View v : lastRowFocusables) {
-                if (v.isFocusable() && v.isEnabled()) v.setNextFocusDownId(v.getId());
+                if (v.isFocusable() && v.isEnabled()) v.setNextFocusDownId(backToLibrary.getId());
             }
         }
         if (toFocus != null) {
@@ -207,6 +239,6 @@ public class OrderPanel extends FrameLayout {
                 if (f.isFocusable() && f.isEnabled() && f.requestFocus()) return;
             }
         }
-        sheet.getCloseButton().requestFocus();
+        backToLibrary.requestFocus();
     }
 }

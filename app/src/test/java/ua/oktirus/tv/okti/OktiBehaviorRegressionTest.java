@@ -306,6 +306,10 @@ public class OktiBehaviorRegressionTest {
         LauncherResourceMonitor monitor = new LauncherResourceMonitor(new TextView(app), new Handler(Looper.getMainLooper()));
         monitor.close();
         monitor.setActive(true); // Must not throw RejectedExecutionException after close()
+        Method formatMemory = LauncherResourceMonitor.class.getDeclaredMethod("formatMemory", long.class, long.class);
+        formatMemory.setAccessible(true);
+        assertEquals("1.5/3.0 ГіБ", formatMemory.invoke(null, 3L << 30, 1536L << 20));
+        assertEquals("256/768 МіБ", formatMemory.invoke(null, 768L << 20, 512L << 20));
 
         Method fmt = UpdateController.class.getDeclaredMethod("formatMiB", long.class);
         fmt.setAccessible(true);
@@ -632,7 +636,7 @@ public class OktiBehaviorRegressionTest {
     }
 
     @Test
-    public void runnerCycleHeroIsBlockedWhileRunning() throws Exception {
+    public void runnerKeepsScoreWithOriginalHeroWhenChangingAfterACompletedRun() throws Exception {
         Context app = RuntimeEnvironment.getApplication();
         ThemeManager.loadAndActivate(app, ThemeManager.BUILTIN_THEME_ID);
         org.json.JSONObject twoHeroJson = new org.json.JSONObject("{"
@@ -641,17 +645,31 @@ public class OktiBehaviorRegressionTest {
                 + "{\"id\":\"hero_b\",\"name\":\"Hero B\"}"
                 + "]}");
         RunnerConfig cfg = RunnerConfig.parse(twoHeroJson);
-        ThemeRunnerView rv = new ThemeRunnerView(app, new PreferencesManager(app), cfg);
+        PreferencesManager prefs = new PreferencesManager(app);
+        ThemeRunnerView rv = new ThemeRunnerView(app, prefs, cfg);
         try {
             RunnerPhysics runner = getField(rv, "runner");
             String initialHero = runner.hero;
+            String otherHero = "hero_a".equals(initialHero) ? "hero_b" : "hero_a";
+            int otherBest = prefs.getRunnerBest(otherHero);
             runner.start();
             assertEquals("running", runner.status);
             rv.cycleHero(1);
             assertEquals("cycleHero must be ignored while runner is actively running", initialHero, runner.hero);
             runner.status = "paused";
+            runner.distance = 1980;
+            int completedScore = runner.getScore();
             rv.cycleHero(1);
-            assertNotEquals("cycleHero should switch hero when runner is paused", initialHero, runner.hero);
+            rv.selectHero(otherHero);
+            assertEquals(initialHero, runner.hero);
+            assertEquals(completedScore, runner.getScore());
+            runner.status = "over";
+            rv.cycleHero(1);
+            assertEquals(otherHero, runner.hero);
+            assertEquals("ready", runner.status);
+            assertEquals(0, runner.getScore());
+            assertTrue(prefs.getRunnerBest(initialHero) >= completedScore);
+            assertEquals(otherBest, prefs.getRunnerBest(otherHero));
         } finally {
             rv.release();
         }

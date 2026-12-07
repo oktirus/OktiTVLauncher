@@ -10,6 +10,9 @@ import hashlib
 import json
 import os
 import re
+import shutil
+import tempfile
+import urllib.request
 import zipfile
 from PIL import Image
 
@@ -21,6 +24,11 @@ CORE_SHARED_ASSETS = os.path.join(OKTI_ROOT, "app", "src", "main", "assets")
 
 REPO_THEMES = "oktirus/OktiTVThemes"
 RELEASE_TAG = "v1"
+PUBLISHED_LEGACY_SHA256 = {
+    "naruto": "a1b1de2a06160b2d3f489a6409f05b4493c47098f60da881d7d2fee029b654ba",
+    "ghibli": "45b4e89d269e67bc8ef72c9349bf2e188c2bef7e437c2101b95ec12a5ac2dde5",
+    "hogwarts": "0258745680da9025a531153b05831ff5736ba1bdba7e1e8da002b454ac5ec519",
+}
 
 
 def unescape_java(s: str) -> str:
@@ -552,7 +560,7 @@ def collect_assets(directory):
     return files
 
 
-def pack_manifest(manifest, manifest_json, files, preview_scene):
+def pack_manifest(manifest, manifest_json, files, preview_scene, output_dir=THEMES_OUT):
     meta = manifest["meta"]
     tid, ver = meta["id"], meta["version"]
     scenes, techniques = manifest["scenes"], manifest["techniques"]
@@ -576,13 +584,13 @@ def pack_manifest(manifest, manifest_json, files, preview_scene):
 
     preview_src = files[preview_scene]
     preview_name = f"preview-{tid}-v{ver}.webp"
-    preview_out = os.path.join(THEMES_OUT, preview_name)
+    preview_out = os.path.join(output_dir, preview_name)
     with Image.open(preview_src) as im:
         im.convert("RGB").resize((640, 360), Image.Resampling.LANCZOS).save(preview_out, format="WEBP", quality=84)
 
     # Pack deterministic ZIP (skipping shared fonts/NunitoSans.ttf already bundled in Core APK)
     zip_name = f"theme-{tid}-v{ver}.zip"
-    zip_out = os.path.join(THEMES_OUT, zip_name)
+    zip_out = os.path.join(output_dir, zip_name)
     packed_files = set()
 
     with zipfile.ZipFile(zip_out, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
@@ -619,7 +627,7 @@ def pack_manifest(manifest, manifest_json, files, preview_scene):
     }
 
 
-def pack_source(directory):
+def pack_source(directory, output_dir=THEMES_OUT, legacy_assets=None):
     path = os.path.join(directory, "theme.json")
     with open(path, encoding="utf-8") as f:
         manifest_json = f.read()
@@ -631,21 +639,54 @@ def pack_source(directory):
         scene["image"] for scene in manifest["scenes"]
         if scene["id"] == manifest["defaults"]["sceneId"]
     )
-    return pack_manifest(manifest, manifest_json, collect_assets(os.path.join(directory, "assets")), preview_scene)
+    if legacy_assets is None:
+        files = collect_assets(os.path.join(directory, "assets"))
+    else:
+        files = collect_assets(legacy_assets)
+        files.pop("theme.json", None)
+        files.pop("preview.webp", None)
+        files.update({f"icons/{name}": path for name, path in collect_assets(os.path.join(directory, "icons")).items()})
+    return pack_manifest(manifest, manifest_json, files, preview_scene, output_dir)
+
+
+def prepare_deploy(output_dir, sources):
+    os.makedirs(output_dir, exist_ok=True)
+    for theme_id, digest in PUBLISHED_LEGACY_SHA256.items():
+        zip_name = f"theme-{theme_id}-v1.zip"
+        with tempfile.TemporaryDirectory(prefix="okti-legacy-") as work:
+            legacy_zip = os.path.join(THEMES_OUT, zip_name)
+            if not os.path.isfile(legacy_zip):
+                url = f"https://github.com/{REPO_THEMES}/releases/download/{RELEASE_TAG}/{zip_name}"
+                print(f"Downloading {zip_name} from {REPO_THEMES}")
+                legacy_zip = os.path.join(work, zip_name)
+                with urllib.request.urlopen(url, timeout=60) as response, open(legacy_zip, "wb") as target:
+                    shutil.copyfileobj(response, target)
+                if sha256_file(legacy_zip) != digest:
+                    raise RuntimeError(f"Published {zip_name} SHA-256 mismatch")
+            legacy_assets = os.path.join(work, "assets")
+            with zipfile.ZipFile(legacy_zip) as archive:
+                archive.extractall(legacy_assets)
+            pack_source(os.path.join(SOURCES_OUT, theme_id), output_dir, legacy_assets)
+    for directory in sources.values():
+        pack_source(directory, output_dir)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--theme", help="Build one self-contained theme without repacking the other themes")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--theme", help="Build one self-contained theme without repacking the other themes")
+    mode.add_argument("--prepare-deploy", metavar="DIR", help="Build fresh emulator packs without sibling repositories")
     args = parser.parse_args()
-    os.makedirs(THEMES_OUT, exist_ok=True)
-    os.makedirs(SOURCES_OUT, exist_ok=True)
     index_path = os.path.join(THEMES_OUT, "themes-index.json")
     sources = {
         name: os.path.join(SOURCES_OUT, name)
         for name in sorted(os.listdir(SOURCES_OUT))
         if os.path.isdir(os.path.join(SOURCES_OUT, name, "assets"))
     }
+    if args.prepare_deploy:
+        prepare_deploy(args.prepare_deploy, sources)
+        return
+    os.makedirs(THEMES_OUT, exist_ok=True)
     if args.theme:
         if args.theme not in sources:
             parser.error(f"No self-contained source for {args.theme!r}")

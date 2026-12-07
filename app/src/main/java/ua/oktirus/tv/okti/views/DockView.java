@@ -9,6 +9,7 @@ import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.HorizontalScrollView;
@@ -76,6 +77,24 @@ public class DockView extends HorizontalScrollView {
 
     public void setListener(OnDockInteractionListener listener) {
         this.listener = listener;
+    }
+
+    @Override
+    public boolean executeKeyEvent(KeyEvent event) {
+        int key = event.getKeyCode();
+        if ("midnight".equals(ActiveTheme.current().descriptor().id)
+                && event.getAction() == KeyEvent.ACTION_DOWN && event.hasNoModifiers()
+                && (key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT)) {
+            View current = findFocus();
+            if (current != null && current.getParent() == container) {
+                int direction = key == KeyEvent.KEYCODE_DPAD_LEFT ? View.FOCUS_LEFT : View.FOCUS_RIGHT;
+                View next = current.focusSearch(direction);
+                // Handle dock-to-dock moves here so ViewRoot doesn't add a system click to the bell.
+                if (next != null && next != current && next.getParent() == container
+                        && next.requestFocus(direction)) return true;
+            }
+        }
+        return super.executeKeyEvent(event);
     }
 
     public void setApps(List<AppItem> apps) {
@@ -341,9 +360,14 @@ public class DockView extends HorizontalScrollView {
         float targetScale = hasFocus ? 1.05f : 1.0f;
         float targetTy = hasFocus ? -ActiveTheme.dp(getContext(), 6) : 0f;
         iconView.animate().scaleX(targetScale).scaleY(targetScale).translationY(targetTy).setDuration(150).start();
-        nameView.setTextColor(hasFocus ? Color.WHITE
-                : Color.argb(235, Color.red(pal.paper), Color.green(pal.paper), Color.blue(pal.paper)));
-        descView.setTextColor(hasFocus ? pal.gold : pal.muted);
+        if ("naruto".equals(ActiveTheme.current().descriptor().id)) {
+            nameView.setTextColor(0xfffff3d0);
+            descView.setTextColor(hasFocus ? 0xffc8cbb6 : 0xffa8b8b0);
+        } else {
+            nameView.setTextColor(hasFocus ? Color.WHITE
+                    : Color.argb(235, Color.red(pal.paper), Color.green(pal.paper), Color.blue(pal.paper)));
+            descView.setTextColor(hasFocus ? pal.gold : pal.muted);
+        }
     }
 
     private void centerCard(View card) {

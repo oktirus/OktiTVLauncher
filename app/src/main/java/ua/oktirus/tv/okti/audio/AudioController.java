@@ -31,6 +31,7 @@ import java.util.concurrent.Executors;
  * Combines Naruto runner cues with Ghibli v1.1.1 crossfade music rotation and preview cleanup.
  */
 public class AudioController {
+    public static final long LAUNCH_TIMEOUT_MS = 8_000L;
     public enum MusicState {
         IDLE, PREPARING, PREPARED, PLAYING, PAUSED, STOPPED, ERROR
     }
@@ -108,13 +109,23 @@ public class AudioController {
         });
 
         final ThemeAssetProvider provider = assets();
+        final String themeId = descriptor().id;
         final String uiPath = descriptor().uiConfirmAudio;
         final List<HighlightSound> sounds = new ArrayList<>(CatalogData.getHighlightSounds());
+        final List<ua.oktirus.tv.okti.model.Technique> techniques =
+                "midnight".equals(themeId) ? CatalogData.getTechniques() : java.util.Collections.emptyList();
         soundLoader.execute(() -> {
             if (!uiPath.isEmpty()) loadSoundWithProvider(provider, "ui", uiPath);
             for (HighlightSound hs : sounds) {
                 if (disposed) return;
                 loadSoundWithProvider(provider, hs.getId(), hs.getCueAsset());
+            }
+            for (var technique : techniques) {
+                for (String role : new String[]{"focus", "confirm"}) {
+                    String key = techniqueCueKey(technique.getId(), role);
+                    String path = "audio/" + themeId + "-" + key + ".wav";
+                    if (provider.exists(path)) loadSoundWithProvider(provider, key, path);
+                }
             }
         });
     }
@@ -141,10 +152,28 @@ public class AudioController {
         }
     }
 
+    public synchronized void playTechniqueSelectionSound(String techniqueId) {
+        if (disposed || !prefs.isAudioEnabled() || soundPool == null) return;
+        Integer sample = soundMap.get(techniqueCueKey(techniqueId, "confirm"));
+        if (sample == null || !Boolean.TRUE.equals(loadedSounds.get(sample))) {
+            playUiSound();
+            return;
+        }
+        float volume = prefs.getVolume() * 0.76f;
+        soundPool.play(sample, volume, volume, 1, 0, 1f);
+    }
+
+    private static String techniqueCueKey(String techniqueId, String role) {
+        return techniqueId + "-" + role;
+    }
+
     public synchronized void playFocusSound() {
         if (disposed || !prefs.isAudioEnabled() || isLaunching || soundPool == null) return;
         String soundKey = prefs.getHighlightSound();
-        Integer soundId = soundMap.get(soundKey);
+        Integer soundId = soundMap.get(techniqueCueKey(prefs.getTechnique(), "focus"));
+        if (soundId == null || !Boolean.TRUE.equals(loadedSounds.get(soundId))) {
+            soundId = soundMap.get(soundKey);
+        }
         if (soundId == null) {
             final String fallback = descriptor().uiFocusFallbackAudio;
             if (!fallback.isEmpty()) {
@@ -241,6 +270,20 @@ public class AudioController {
     }
 
     public synchronized void updateMusic() {
+        updateMusic(false);
+    }
+
+    public synchronized String displayedMusicTrack() {
+        return descriptor().shuffleMusicOnStart && currentMusicTrackId != null
+                ? currentMusicTrackId : prefs.getMusicTrack();
+    }
+
+    public synchronized void selectMusicTrack(String trackId) {
+        prefs.setMusicTrack(trackId);
+        updateMusic(true);
+    }
+
+    private void updateMusic(boolean explicitSelection) {
         if (disposed) return;
         List<MusicTrack> tracks = CatalogData.getMusicTracks();
         if (!prefs.isAudioEnabled() || !prefs.isAmbienceEnabled() || tracks.isEmpty()) {
@@ -258,8 +301,15 @@ public class AudioController {
         boolean rotationEnabled = prefs.isMusicRotationEnabled() && tracks.size() > 1;
         boolean playlistChanged = rotationEnabled != rotateMusic;
         boolean selectionChanged = !selectedTrack.equals(musicSelection);
-        String trackId = selectionChanged || !rotationEnabled || currentMusicTrackId == null
-                ? selectedTrack : currentMusicTrackId;
+        boolean shuffleStart = descriptor().shuffleMusicOnStart && tracks.size() > 1;
+        String trackId = currentMusicTrackId;
+        if (explicitSelection || (trackId != null && selectionChanged) || (!shuffleStart && !rotationEnabled)) {
+            trackId = selectedTrack;
+        } else if (trackId == null) {
+            trackId = shuffleStart
+                    ? tracks.get(java.util.concurrent.ThreadLocalRandom.current().nextInt(tracks.size())).getId()
+                    : selectedTrack;
+        }
         musicSelection = selectedTrack;
         rotateMusic = rotationEnabled;
         float targetVol = prefs.getMusicVolume();
@@ -399,6 +449,8 @@ public class AudioController {
             mainHandler.removeCallbacks(loopScheduleRunnable);
             loopScheduleRunnable = null;
         }
+        // Let the carols finish their last verse before repeating or rotating.
+        if ("midnight".equals(descriptor().id)) return;
         try {
             int duration = mp.getDuration();
             final int fadeMs = overlapDuration(duration);
@@ -698,8 +750,13 @@ public class AudioController {
     }
 
     private String confirmCueAsset(String techniqueId) {
-        String candidate = "audio/" + descriptor().id + "-" + techniqueId + "-confirm.wav";
+        String themeId = descriptor().id;
+        String candidate = "audio/" + themeId + "-" + techniqueCueKey(techniqueId, "confirm") + ".wav";
         if (assets().exists(candidate)) return candidate;
+        if ("naruto".equals(themeId)) {
+            String legacyCue = "audio/v5-" + techniqueId + "-confirm.wav";
+            if (assets().exists(legacyCue)) return legacyCue;
+        }
         return descriptor().uiConfirmAudio;
     }
 
@@ -791,7 +848,7 @@ public class AudioController {
                 }
             }
         };
-        mainHandler.postDelayed(failsafeRunnable, 8000);
+        mainHandler.postDelayed(failsafeRunnable, LAUNCH_TIMEOUT_MS);
 
         try {
             MediaPlayer player = new MediaPlayer();

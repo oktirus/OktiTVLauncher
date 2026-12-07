@@ -1,5 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="order_back_to_library">До архіву застосунків →</string>
+    <string name="app_pinned_to_home">Додано до обраного й показано на головному екрані</string>
+    <string name="app_pinned_to_archive">Додано до обраного в архіві</string>
+    <string name="app_unpinned">Прибрано з обраного</string>
+    <string name="theme_requires_newer_core">Спочатку онови Okti TV</string>
+    <string name="theme_core_update">Оновити Okti TV</string>
+    <string name="app_launch_waiting">%1$s… Back — скасувати</string>
+    <string name="library_search_hint">Знайти застосунок…</string>
+    <string name="library_remote_hint">OK — відкрити • Затиснути OK — меню дій та обраного</string>
+    <string name="library_application_count">Застосунків: %1$d</string>
     <string name="update_available_label">Нова версія %1$s</string>
     <string name="home_redirect_title">Okti TV після Home</string>
     <string name="home_redirect_description">Відкриває Okti TV, щойно з’являється домашній екран Google TV.</string>

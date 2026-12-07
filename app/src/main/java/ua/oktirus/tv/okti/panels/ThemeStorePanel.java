@@ -17,6 +17,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import ua.oktirus.tv.okti.R;
 import ua.oktirus.tv.okti.store.ThemeCatalogEntry;
 import ua.oktirus.tv.okti.store.ThemeInstaller;
 import ua.oktirus.tv.okti.store.ThemeStoreClient;
@@ -34,6 +35,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Supplier;
 
 /**
  * Full TV D-pad Theme Store panel inside Settings:
@@ -45,6 +47,7 @@ public class ThemeStorePanel extends FrameLayout {
         void onThemeActivated(String themeId);
         void onThemeDeleted(String themeId, boolean wasActive);
         void onImportZipRequested();
+        void onCoreUpdateRequested();
         void onToastMessage(String message);
         void onCloseRequested();
     }
@@ -58,20 +61,27 @@ public class ThemeStorePanel extends FrameLayout {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService networkExecutor = Executors.newSingleThreadExecutor();
     private final ExecutorService diskExecutor = Executors.newSingleThreadExecutor();
+    private final Supplier<ThemeStoreClient> clients;
     private final Map<String, Bitmap> previewCache = new HashMap<>();
     private final List<ThemeManager.InstalledThemeSummary> cachedInstalled = new ArrayList<>();
-    private long scanGen = 0L;
+    private volatile long scanGen;
 
     private OnThemeStoreListener listener;
     private List<ThemeCatalogEntry> remoteCatalog = new ArrayList<>();
     private ThemeStoreClient activeClient;
+    private ThemeInstaller.Installation activeInstallation;
     private String busyThemeId;
     private int busyPercent;
     private TextView activeCancelChip;
-    private boolean disposed = false;
+    private volatile boolean disposed;
 
     public ThemeStorePanel(Context context) {
+        this(context, ThemeStoreClient::new);
+    }
+
+    ThemeStorePanel(Context context, Supplier<ThemeStoreClient> clients) {
         super(context);
+        this.clients = clients;
         ActiveTheme theme = ActiveTheme.current();
         ThemePalette pal = theme.palette();
 
@@ -166,13 +176,13 @@ public class ThemeStorePanel extends FrameLayout {
         if (disposed || busyThemeId != null) return;
         cancelActiveOperation();
         showStatus("Завантаження каталогу тем з GitHub…");
-        ThemeStoreClient client = new ThemeStoreClient();
+        ThemeStoreClient client = clients.get();
         activeClient = client;
         networkExecutor.execute(() -> {
             try {
                 List<ThemeCatalogEntry> entries = client.fetchCatalog();
                 mainHandler.post(() -> {
-                    if (disposed || client.isCancelled()) return;
+                    if (!isCurrentOperation(client)) return;
                     activeClient = null;
                     remoteCatalog = entries;
                     hideStatus();
@@ -180,7 +190,7 @@ public class ThemeStorePanel extends FrameLayout {
                 });
             } catch (Exception e) {
                 mainHandler.post(() -> {
-                    if (disposed || client.isCancelled()) return;
+                    if (!isCurrentOperation(client)) return;
                     activeClient = null;
                     String msg = e.getMessage() != null ? e.getMessage() : "Не вдалося завантажити каталог.";
                     showStatus(msg + " Доступні локально встановлені теми та «Імпорт .zip».");
@@ -207,6 +217,12 @@ public class ThemeStorePanel extends FrameLayout {
                 });
             });
         } catch (java.util.concurrent.RejectedExecutionException ignored) {}
+    }
+
+    public void onInstalledPackChanged(String id) {
+        // A row can still be displaying the old bitmap while the disk scan runs.
+        previewCache.remove(id);
+        rebuild();
     }
 
     private void renderRows(List<ThemeManager.InstalledThemeSummary> installed) {
@@ -294,6 +310,7 @@ public class ThemeStorePanel extends FrameLayout {
         Context ctx = getContext();
         ActiveTheme theme = ActiveTheme.current();
         ThemePalette pal = theme.palette();
+        boolean requiresNewCore = remote != null && (!installed || hasUpdate) && !supportsCore(remote);
 
         LinearLayout row = new LinearLayout(ctx);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -308,7 +325,7 @@ public class ThemeStorePanel extends FrameLayout {
         ImageView preview = new ImageView(ctx);
         preview.setScaleType(ImageView.ScaleType.CENTER_CROP);
         preview.setBackgroundColor(pal.ink);
-        bindLocalPreviewAsync(preview, id, builtin);
+        if (installed) bindLocalPreviewAsync(preview, id, builtin);
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(ActiveTheme.dp(ctx, 124), ActiveTheme.dp(ctx, 70));
         plp.rightMargin = ActiveTheme.dp(ctx, 14);
         row.addView(preview, plp);
@@ -317,7 +334,8 @@ public class ThemeStorePanel extends FrameLayout {
         LinearLayout info = new LinearLayout(ctx);
         info.setOrientation(LinearLayout.VERTICAL);
 
-        String badge = active ? " · АКТИВНА" : (hasUpdate ? " · ОНОВЛЕННЯ" : (installed ? " · ВСТАНОВЛЕНА" : ""));
+        String badge = active ? " · АКТИВНА"
+                : (hasUpdate && !requiresNewCore ? " · ОНОВЛЕННЯ" : (installed ? " · ВСТАНОВЛЕНА" : ""));
         TextView titleTv = new TextView(ctx);
         titleTv.setText(name + badge);
         titleTv.setTypeface(theme.getUiBold());
@@ -343,6 +361,14 @@ public class ThemeStorePanel extends FrameLayout {
         metaTv.setTextColor(pal.muted);
         metaTv.setTextSize(11);
         info.addView(metaTv);
+        if (requiresNewCore) {
+            TextView compatibility = new TextView(ctx);
+            compatibility.setText(R.string.theme_requires_newer_core);
+            compatibility.setTypeface(theme.getUi());
+            compatibility.setTextColor(pal.mutedLight);
+            compatibility.setTextSize(12);
+            info.addView(compatibility);
+        }
 
         row.addView(info, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
 
@@ -353,28 +379,35 @@ public class ThemeStorePanel extends FrameLayout {
 
         if (id.equals(busyThemeId)) {
             TextView cancelChip = (TextView) makeActionChip("Скасувати (" + busyPercent + "%)", true, v -> {
+                if (activeInstallation != null && !activeInstallation.cancel()) return;
                 cancelActiveOperation();
-                hideStatus();
                 renderRows(cachedInstalled);
                 focusInitial();
             });
             activeCancelChip = cancelChip;
             actions.addView(cancelChip);
-        } else if (!installed && remote != null) {
-            actions.addView(makeActionChip("Завантажити", true, v -> downloadAndInstall(remote)));
         } else {
-            if (!active) {
+            if (installed && !active) {
                 actions.addView(makeActionChip("Застосувати", true, v -> {
                     if (listener != null) listener.onThemeActivated(id);
                 }));
             }
-            if (hasUpdate && remote != null) {
+            if (requiresNewCore) {
+                View updateCore = makeActionChip(ctx.getString(R.string.theme_core_update), !installed || active, v -> {
+                    if (listener != null) listener.onCoreUpdateRequested();
+                });
+                LinearLayout.LayoutParams updateParams = new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+                if (installed && !active) updateParams.leftMargin = ActiveTheme.dp(ctx, 8);
+                actions.addView(updateCore, updateParams);
+            } else if (!installed && remote != null) {
+                actions.addView(makeActionChip("Завантажити", true, v -> downloadAndInstall(remote)));
+            } else if (hasUpdate) {
                 View upd = makeActionChip("Оновити", false, v -> downloadAndInstall(remote));
                 LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
                 ulp.leftMargin = ActiveTheme.dp(ctx, 8);
                 actions.addView(upd, ulp);
             }
-            if (!builtin) {
+            if (installed && !builtin) {
                 View del = makeActionChip("Видалити", false, v -> confirmDelete(id, name, bytes, active));
                 LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
                 dlp.leftMargin = ActiveTheme.dp(ctx, 8);
@@ -435,20 +468,26 @@ public class ThemeStorePanel extends FrameLayout {
 
     private void downloadAndInstall(ThemeCatalogEntry entry) {
         if (disposed || busyThemeId != null) return;
+        if (!supportsCore(entry)) {
+            if (listener != null) listener.onToastMessage(getContext().getString(R.string.theme_requires_newer_core));
+            return;
+        }
         busyThemeId = entry.id;
         busyPercent = 0;
         showStatus("Завантаження «" + entry.name + "»: 0%");
         renderRows(cachedInstalled);
         if (activeCancelChip != null) activeCancelChip.requestFocus();
 
-        ThemeStoreClient client = new ThemeStoreClient();
+        ThemeStoreClient client = clients.get();
+        ThemeInstaller.Installation installation = new ThemeInstaller.Installation();
         activeClient = client;
+        activeInstallation = installation;
         networkExecutor.execute(() -> {
             File dlDir = new File(getContext().getCacheDir(), "theme-downloads");
             File zip = null;
             try {
                 zip = client.downloadThemeZip(entry, dlDir, pct -> mainHandler.post(() -> {
-                    if (disposed || client.isCancelled()) return;
+                    if (!isCurrentOperation(client)) return;
                     busyPercent = pct;
                     showStatus("Завантаження «" + entry.name + "»: " + pct + "%");
                     if (activeCancelChip != null) {
@@ -456,15 +495,20 @@ public class ThemeStorePanel extends FrameLayout {
                     }
                 }));
                 mainHandler.post(() -> {
-                    if (!disposed && !client.isCancelled()) showStatus("Перевірка та розпакування «" + entry.name + "»…");
+                    if (isCurrentOperation(client)) showStatus("Перевірка та розпакування «" + entry.name + "»…");
                 });
-                ThemeDescriptor installed = ThemeInstaller.installFromZipFile(getContext(), zip, entry.sha256);
+                ThemeDescriptor installed = ThemeInstaller.installFromZipFile(getContext(), zip, entry.sha256, installation);
                 mainHandler.post(() -> {
                     if (disposed) return;
+                    if (!isCurrentOperation(client)) {
+                        onInstalledPackChanged(installed.id);
+                        return;
+                    }
                     busyThemeId = null;
                     activeClient = null;
+                    activeInstallation = null;
                     hideStatus();
-                    rebuild();
+                    onInstalledPackChanged(installed.id);
                     if (listener != null) {
                         boolean active = installed.id.equals(ActiveTheme.current().descriptor().id);
                         if (active) listener.onThemeActivated(installed.id);
@@ -473,9 +517,10 @@ public class ThemeStorePanel extends FrameLayout {
                 });
             } catch (Exception e) {
                 mainHandler.post(() -> {
-                    if (disposed) return;
+                    if (!isCurrentOperation(client)) return;
                     busyThemeId = null;
                     activeClient = null;
+                    activeInstallation = null;
                     String msg = e.getMessage() != null ? e.getMessage() : "Помилка встановлення теми.";
                     showStatus(msg);
                     rebuild();
@@ -486,6 +531,10 @@ public class ThemeStorePanel extends FrameLayout {
         });
     }
 
+    private static boolean supportsCore(ThemeCatalogEntry entry) {
+        return entry.minCoreVersion <= ThemeCatalogEntry.CURRENT_CORE_VERSION;
+    }
+
     private void confirmDelete(String id, String name, long bytes, boolean active) {
         String freed = String.format(Locale.ROOT, "%.1f МБ", bytes / (1024.0 * 1024.0));
         String extra = active ? "\n\nЦя тема зараз активна — лаунчер перемкнеться на базову тему." : "";
@@ -494,9 +543,7 @@ public class ThemeStorePanel extends FrameLayout {
                 .setMessage("Звільниться " + freed + " у пам’яті телевізора." + extra)
                 .setPositiveButton("Видалити", (d, w) -> {
                     ThemeManager.deleteTheme(getContext(), id);
-                    Bitmap old = previewCache.remove(id);
-                    if (old != null && !old.isRecycled()) old.recycle();
-                    rebuild();
+                    onInstalledPackChanged(id);
                     if (listener != null) listener.onThemeDeleted(id, active);
                 })
                 .setNegativeButton("Скасувати", null)
@@ -504,9 +551,9 @@ public class ThemeStorePanel extends FrameLayout {
     }
 
     private void bindLocalPreviewAsync(ImageView target, String id, boolean builtin) {
-        if (previewCache.containsKey(id)) {
-            Bitmap cached = previewCache.get(id);
-            if (cached != null && !cached.isRecycled()) target.setImageBitmap(cached);
+        Bitmap cached = previewCache.get(id);
+        if (cached != null) {
+            target.setImageBitmap(cached);
             return;
         }
         if (disposed || diskExecutor.isShutdown()) return;
@@ -539,8 +586,10 @@ public class ThemeStorePanel extends FrameLayout {
                         target.setImageBitmap(existing);
                         return;
                     }
-                    previewCache.put(id, result);
-                    if (result != null && !result.isRecycled()) target.setImageBitmap(result);
+                    if (result != null) {
+                        previewCache.put(id, result);
+                        target.setImageBitmap(result);
+                    }
                 });
             });
         } catch (java.util.concurrent.RejectedExecutionException ignored) {}
@@ -555,12 +604,21 @@ public class ThemeStorePanel extends FrameLayout {
         statusBanner.setVisibility(GONE);
     }
 
+    private boolean isCurrentOperation(ThemeStoreClient client) {
+        return !disposed && activeClient == client;
+    }
+
     public void cancelActiveOperation() {
+        if (activeInstallation != null) {
+            activeInstallation.cancel();
+            activeInstallation = null;
+        }
         if (activeClient != null) {
             activeClient.cancel();
             activeClient = null;
         }
         busyThemeId = null;
+        hideStatus();
     }
 
     public void focusInitial() {

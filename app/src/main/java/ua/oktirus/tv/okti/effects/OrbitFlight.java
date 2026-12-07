@@ -1,0 +1,136 @@
+package ua.oktirus.tv.okti.effects;
+
+/** Continuous ellipse with a velocity-matched transfer when D-pad focus changes. */
+final class OrbitFlight {
+    private static final double TWO_PI = 2.0 * Math.PI;
+    private static final int TRAIL_CAPACITY = 24;
+    private static final int TRAIL_INTERVAL_MS = 18;
+
+    private final int periodMs;
+    private final float width, height;
+    private final float[] trailX = new float[TRAIL_CAPACITY];
+    private final float[] trailY = new float[TRAIL_CAPACITY];
+    private final long[] trailTime = new long[TRAIL_CAPACITY];
+    private int trailHead, trailCount;
+
+    private boolean positioned;
+    private long epoch, start, duration;
+    private float targetX, targetY, targetRadius;
+    private float fromX, fromY, fromRadius, fromVx, fromVy, fromVr, lift;
+    private float centerX, centerY, centerVx, centerVy, radiusVelocity;
+    private float x, y, radius, depth, bank, transfer;
+
+    OrbitFlight(int periodMs, float width, float height) {
+        this.periodMs = periodMs;
+        this.width = width;
+        this.height = height;
+    }
+
+    void launch(float cx, float cy, float r, long now) {
+        if (!positioned || r <= 0f) return;
+        sample(now);
+        fromX = centerX;
+        fromY = centerY;
+        fromRadius = radius;
+        fromVx = centerVx;
+        fromVy = centerVy;
+        fromVr = radiusVelocity;
+        float distance = (float) Math.hypot(cx - fromX, cy - fromY);
+        start = now;
+        duration = 520L + Math.min(400L, Math.round(65f * distance / r));
+        lift = Math.min(r * 0.95f, distance * 0.24f);
+        setTarget(cx, cy, r);
+    }
+
+    void advance(float cx, float cy, float r, long now, float viewportWidth, float clearance) {
+        if (!positioned) {
+            positioned = true;
+            epoch = now;
+        }
+        setTarget(cx, cy, r);
+        sample(now);
+        // Compress the curve at the edge so the figure stays in view around the end cards.
+        float margin = Math.min(radius * clearance, viewportWidth * 0.25f);
+        if (x < 2f * margin) {
+            x = margin + margin * margin / (3f * margin - x);
+        } else if (x > viewportWidth - 2f * margin) {
+            x = viewportWidth - margin - margin * margin / (3f * margin - viewportWidth + x);
+        }
+        if (trailCount == 0 || now - trailTime[index(trailCount - 1)] >= TRAIL_INTERVAL_MS) {
+            int i = index(trailCount);
+            trailX[i] = x;
+            trailY[i] = y;
+            trailTime[i] = now;
+            if (trailCount == TRAIL_CAPACITY) trailHead = index(1);
+            else trailCount++;
+        }
+    }
+
+    private void setTarget(float cx, float cy, float r) {
+        targetX = cx;
+        targetY = cy;
+        targetRadius = r;
+    }
+
+    private void sample(long now) {
+        centerX = targetX;
+        centerY = targetY;
+        radius = targetRadius;
+        centerVx = centerVy = radiusVelocity = transfer = 0f;
+        if (duration > 0L && now - start < duration) {
+            float t = Math.max(0f, (now - start) / (float) duration);
+            float eased = t * t * (3f - 2f * t);
+            float tangent = t * (1f - t) * (1f - t) * duration;
+            float easedVelocity = 6f * t * (1f - t) / duration;
+            float tangentVelocity = (1f - t) * (1f - 3f * t);
+            float arch = 4f * t * (1f - t);
+            centerX = fromX + (targetX - fromX) * eased + fromVx * tangent;
+            centerY = fromY + (targetY - fromY) * eased + fromVy * tangent - lift * arch * arch;
+            radius = fromRadius + (targetRadius - fromRadius) * eased + fromVr * tangent;
+            centerVx = (targetX - fromX) * easedVelocity + fromVx * tangentVelocity;
+            centerVy = (targetY - fromY) * easedVelocity + fromVy * tangentVelocity
+                    - 8f * lift * arch * (1f - 2f * t) / duration;
+            radiusVelocity = (targetRadius - fromRadius) * easedVelocity + fromVr * tangentVelocity;
+            // Velocity is in pixels/ms; ramp the trail with speed above idle orbital motion.
+            transfer = Math.min(1f, 210f * (float) Math.hypot(centerVx, centerVy) / radius);
+        }
+
+        double phase = TWO_PI * ((now - epoch) % periodMs) / periodMs;
+        float sin = (float) Math.sin(phase);
+        float cos = (float) Math.cos(phase);
+        float omega = (float) (TWO_PI / periodMs);
+        float offsetY = -0.32f - height * cos;
+        x = centerX + width * radius * sin;
+        y = centerY + radius * offsetY;
+        depth = 0.5f - 0.5f * cos;
+        float vx = centerVx + width * (radius * omega * cos + radiusVelocity * sin);
+        float vy = centerVy + radius * omega * height * sin + radiusVelocity * offsetY;
+        bank = (float) Math.toDegrees(Math.atan2(vy, Math.abs(vx) + radius * 0.002f)) * 0.28f;
+    }
+
+    void reset() {
+        positioned = false;
+        duration = 0L;
+        trailHead = trailCount = 0;
+    }
+
+    float x() { return x; }
+    float y() { return y; }
+    float radius() { return radius; }
+    float depth() { return depth; }
+    float bank() { return bank; }
+    float transfer() { return transfer; }
+
+    int trailCount() { return trailCount; }
+    float trailX(int i) { return trailX[index(i)]; }
+    float trailY(int i) { return trailY[index(i)]; }
+    long trailTime(int i) { return trailTime[index(i)]; }
+
+    float trailOpacity(int i, long now) {
+        return Math.max(0f, 1f - (now - trailTime[index(i)]) / 410f);
+    }
+
+    private int index(int i) {
+        return (trailHead + i) % TRAIL_CAPACITY;
+    }
+}

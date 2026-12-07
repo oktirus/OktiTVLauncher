@@ -31,6 +31,7 @@ public final class RunnerConfig {
         public final double hopAmplitude;
         public final float shadowWidth;
         public final String spriteFormat;  // "grid_4x2", "strip_5x1", "pair_2", "procedural"
+        public final boolean animatedJump;
         public final String motionAsset;
         public final String slideAsset;
         public final String idleAsset;
@@ -45,7 +46,7 @@ public final class RunnerConfig {
 
         public HeroDef(String id, String name, String shortName, String motto,
                        double width, double height, double cadence, String hopStyle, double hopAmplitude,
-                       float shadowWidth, String spriteFormat,
+                       float shadowWidth, String spriteFormat, boolean animatedJump,
                        String motionAsset, String slideAsset, String idleAsset, String jumpAsset,
                        float drawW, float drawH, float slideDrawW, float slideDrawH, float baselineRatio,
                        int primaryColor, int accentColor) {
@@ -60,6 +61,7 @@ public final class RunnerConfig {
             this.hopAmplitude = hopAmplitude;
             this.shadowWidth = shadowWidth;
             this.spriteFormat = spriteFormat;
+            this.animatedJump = animatedJump && "grid_4x2".equals(spriteFormat);
             this.motionAsset = motionAsset;
             this.slideAsset = slideAsset;
             this.idleAsset = idleAsset;
@@ -168,11 +170,11 @@ public final class RunnerConfig {
     public static RunnerConfig defaultBuiltin() {
         List<HeroDef> heroes = List.of(
                 new HeroDef("spark", "Іскра Okti", "Іскра", "Легкий політ крізь нічний горизонт.",
-                        54.0, 72.0, 10.0, "sine", 5.5, 36f, "procedural",
+                        54.0, 72.0, 10.0, "sine", 5.5, 36f, "procedural", false,
                         "", "", "", "", 116f, 116f, 116f, 70f, 0.96f,
                         Color.parseColor("#5bc0eb"), Color.parseColor("#f2c576")),
                 new HeroDef("comet", "Комета", "Комета", "Швидший за тінь між зірками.",
-                        58.0, 68.0, 11.2, "sine", 7.0, 38f, "procedural",
+                        58.0, 68.0, 11.2, "sine", 7.0, 38f, "procedural", false,
                         "", "", "", "", 116f, 116f, 116f, 70f, 0.96f,
                         Color.parseColor("#f2c576"), Color.parseColor("#ff9d47"))
         );
@@ -224,6 +226,7 @@ public final class RunnerConfig {
                         Math.max(0.0, h.optDouble("hopAmplitude", 5.0)),
                         Math.max(4f, (float) h.optDouble("shadowWidth", 38.0)),
                         h.optString("spriteFormat", "grid_4x2"),
+                        h.optBoolean("animatedJump", false),
                         safePath(h.optString("motionAsset", "")),
                         safePath(h.optString("slideAsset", "")),
                         safePath(h.optString("idleAsset", "")),

@@ -298,29 +298,31 @@ public class ThemeBackgroundView extends View {
         }
 
         // 2. Theme readability scrims
+        boolean konoha = "naruto".equals(ActiveTheme.current().descriptor().id);
+        float bottomTop = h * (konoha ? 0.35f : 0.38f);
         if (w != lastW || h != lastH || leftScrim == null) {
             lastW = w;
             lastH = h;
             leftScrim = new LinearGradient(
                     0, 0, w, 0,
                     pal.scrimLeft,
-                    new float[]{0.0f, 0.32f, 0.62f}, Shader.TileMode.CLAMP
+                    new float[]{0.0f, konoha ? 0.31f : 0.32f, konoha ? 0.64f : 0.62f}, Shader.TileMode.CLAMP
             );
             bottomScrim = new LinearGradient(
-                    0, h, 0, h * 0.38f,
+                    0, h, 0, bottomTop,
                     pal.scrimBottom,
-                    new float[]{0.0f, 0.36f, 1.0f}, Shader.TileMode.CLAMP
+                    new float[]{0.0f, konoha ? 0.37f : 0.36f, 1.0f}, Shader.TileMode.CLAMP
             );
         }
         paint.reset();
         paint.setShader(leftScrim);
         canvas.drawRect(0, 0, w, h, paint);
         paint.setShader(bottomScrim);
-        canvas.drawRect(0, h * 0.38f, w, h, paint);
+        canvas.drawRect(0, bottomTop, w, h, paint);
         paint.setShader(null);
 
         // 3. Atmospheric particles
-        if (isMotionEnabled && currentScene != null) {
+        if (isMotionEnabled && currentScene != null && !"none".equals(currentScene.getParticles())) {
             String pMode = currentScene.getParticles();
             int[] pColors = currentScene.getPalette();
             int c1 = pColors != null && pColors.length > 0 ? pColors[0] : pal.accent;

@@ -16,7 +16,6 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.List;
@@ -78,45 +77,47 @@ public final class ThemeStoreClient {
             throw new IOException("Недостатньо вільного місця на телевізорі.");
         }
 
-        File part = new File(downloadDir, entry.id + ".zip.part");
-        File complete = new File(downloadDir, entry.id + ".zip");
         HttpURLConnection conn = open(entry.zipUrl);
-        boolean finished = false;
-        try (InputStream in = conn.getInputStream(); FileOutputStream out = new FileOutputStream(part)) {
-            long contentLen = conn.getContentLengthLong();
-            if (contentLen > 0 && contentLen != entry.bytes) {
-                throw new IOException("Сервер повернув неочікуваний розмір архіву.");
-            }
-            MessageDigest md = sha256();
-            byte[] buf = new byte[32768];
-            long total = 0;
-            int n, lastPct = -1;
-            while ((n = in.read(buf)) != -1) {
-                checkCancelled();
-                total += n;
-                if (total > entry.bytes) throw new IOException("Архів перевищує заявлений розмір.");
-                out.write(buf, 0, n);
-                md.update(buf, 0, n);
-                int pct = (int) (total * 100L / Math.max(1L, entry.bytes));
-                if (pct != lastPct) {
-                    if (progress != null) progress.accept(pct);
-                    lastPct = pct;
+        File part = null;
+        try {
+            part = File.createTempFile(entry.id + "-", ".zip.part", downloadDir);
+            try (InputStream in = conn.getInputStream(); FileOutputStream out = new FileOutputStream(part)) {
+                long contentLen = conn.getContentLengthLong();
+                if (contentLen > 0 && contentLen != entry.bytes) {
+                    throw new IOException("Сервер повернув неочікуваний розмір архіву.");
+                }
+                MessageDigest md = sha256();
+                byte[] buf = new byte[32768];
+                long total = 0;
+                int n, lastPct = -1;
+                while ((n = in.read(buf)) != -1) {
+                    checkCancelled();
+                    total += n;
+                    if (total > entry.bytes) throw new IOException("Архів перевищує заявлений розмір.");
+                    out.write(buf, 0, n);
+                    md.update(buf, 0, n);
+                    int pct = (int) (total * 100L / Math.max(1L, entry.bytes));
+                    if (pct != lastPct) {
+                        if (progress != null) progress.accept(pct);
+                        lastPct = pct;
+                    }
+                }
+                out.getFD().sync();
+                String digest = GitHubReleaseClient.hex(md.digest());
+                if (total != entry.bytes || !digest.equalsIgnoreCase(entry.sha256)) {
+                    throw new IOException("Пошкоджений архів теми (SHA-256 не збігається).");
                 }
             }
-            out.getFD().sync();
-            String digest = GitHubReleaseClient.hex(md.digest());
-            if (total != entry.bytes || !digest.equalsIgnoreCase(entry.sha256)) {
-                throw new IOException("Пошкоджений архів теми (SHA-256 не збігається).");
-            }
             checkCancelled();
-            finished = true;
+            String name = part.getName();
+            File complete = new File(downloadDir, name.substring(0, name.length() - ".part".length()));
+            Files.move(part.toPath(), complete.toPath());
+            return complete;
         } finally {
             conn.disconnect();
             activeConnection = null;
-            if (!finished) Files.deleteIfExists(part.toPath());
+            if (part != null) Files.deleteIfExists(part.toPath());
         }
-        Files.move(part.toPath(), complete.toPath(), StandardCopyOption.REPLACE_EXISTING);
-        return complete;
     }
 
     private JSONObject readJson(String address) throws IOException, JSONException {
