@@ -191,12 +191,14 @@ public class ThemeInstallerSecurityTest {
                 }
             };
         });
-        java.util.List<ThemeCatalogEntry> rawEntries = rawClient.fetchCatalog();
+        ThemeStoreClient.Catalog rawCatalog = rawClient.fetchCatalog();
+        java.util.List<ThemeCatalogEntry> rawEntries = rawCatalog.entries;
         assertEquals(2, rawEntries.size());
         assertEquals("midnight", rawEntries.get(0).id);
         assertTrue(rawEntries.get(0).enabled);
         assertEquals("ghibli", rawEntries.get(1).id);
         assertFalse(rawEntries.get(1).enabled);
+        assertEquals(java.util.Set.of("ghibli"), rawCatalog.disabledIds(java.util.Set.of("midnight")));
         assertEquals(1, rawVisited.size());
         assertEquals(ThemeStoreClient.CATALOG_URL, rawVisited.get(0));
 
@@ -227,8 +229,11 @@ public class ThemeInstallerSecurityTest {
             };
         });
 
-        java.util.List<ThemeCatalogEntry> entries = fallbackClient.fetchCatalog();
+        ThemeStoreClient.Catalog fallbackCatalog = fallbackClient.fetchCatalog();
+        java.util.List<ThemeCatalogEntry> entries = fallbackCatalog.entries;
         assertEquals(2, entries.size());
+        assertEquals(java.util.Set.of("ghibli", "hogwarts", "midnight"),
+                fallbackCatalog.disabledIds(java.util.Set.of("hogwarts", "midnight")));
         assertEquals(4, fallbackVisited.size());
         assertEquals(ThemeStoreClient.CATALOG_URL, fallbackVisited.get(0));
         assertEquals(ThemeStoreClient.RELEASE_CATALOG_URL, fallbackVisited.get(1));

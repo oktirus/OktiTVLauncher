@@ -17,7 +17,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.IntConsumer;
 
@@ -57,12 +59,32 @@ public final class ThemeStoreClient {
     public static final String RELEASE_CATALOG_URL =
             "https://github.com/" + ThemeCatalogEntry.REPOSITORY + "/releases/latest/download/themes-index.json";
 
-    public List<ThemeCatalogEntry> fetchCatalog() throws IOException, JSONException {
+    public static final class Catalog {
+        public final List<ThemeCatalogEntry> entries;
+        private final boolean fromRelease;
+
+        public Catalog(List<ThemeCatalogEntry> entries, boolean fromRelease) {
+            this.entries = List.copyOf(entries);
+            this.fromRelease = fromRelease;
+        }
+
+        public Set<String> disabledIds(Set<String> previouslyDisabled) {
+            Set<String> disabled = new LinkedHashSet<>();
+            // The release catalog omits disabled rows and may lag behind main.
+            if (fromRelease) disabled.addAll(previouslyDisabled);
+            for (ThemeCatalogEntry entry : entries) {
+                if (!entry.enabled) disabled.add(entry.id);
+            }
+            return disabled;
+        }
+    }
+
+    public Catalog fetchCatalog() throws IOException, JSONException {
         try {
-            return ThemeCatalogEntry.parseCatalog(readJson(CATALOG_URL));
+            return new Catalog(ThemeCatalogEntry.parseCatalog(readJson(CATALOG_URL)), false);
         } catch (GitHubHttpHelper.HttpStatusException error) {
             if (error.statusCode == 404 && !isCancelled()) {
-                return ThemeCatalogEntry.parseCatalog(readJson(RELEASE_CATALOG_URL));
+                return new Catalog(ThemeCatalogEntry.parseCatalog(readJson(RELEASE_CATALOG_URL)), true);
             }
             throw error;
         }

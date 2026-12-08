@@ -16,6 +16,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.request
 
@@ -49,23 +50,22 @@ def fetch_json(url: str) -> dict:
         return json.loads(resp.read().decode("utf-8"))
 
 
+def read_catalog_file(path: str) -> dict:
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
 def load_base_catalog(source_path: str | None = None) -> dict:
     if source_path:
-        with open(source_path, encoding="utf-8") as f:
-            return json.load(f)
-    for url in (RAW_INDEX_URL, RELEASE_INDEX_URL):
-        try:
-            data = fetch_json(url)
-            if isinstance(data.get("themes"), list) and data["themes"]:
-                return data
-        except urllib.error.HTTPError as e:
-            if e.code == 404:
-                continue
+        return read_catalog_file(source_path)
+    try:
+        return fetch_json(RAW_INDEX_URL)
+    except urllib.error.HTTPError as error:
+        if error.code != 404:
             raise
     if os.path.isfile(LOCAL_INDEX_PATH):
-        with open(LOCAL_INDEX_PATH, encoding="utf-8") as f:
-            return json.load(f)
-    raise RuntimeError("Не вдалося завантажити базовий themes-index.json ні з GitHub, ні локально.")
+        return read_catalog_file(LOCAL_INDEX_PATH)
+    raise RuntimeError("Потрібен повний каталог main або локальний каталог через --source.")
 
 
 def build_catalogs(base_catalog: dict, visibility: dict) -> tuple[dict, dict]:
@@ -184,36 +184,47 @@ def cmd_publish(args) -> int:
         print("Для публікації змін у GitHub передайте прапорець --confirm.", file=sys.stderr)
         return 2
     vis = load_visibility()
-    base = load_base_catalog(args.source)
+    path = f"repos/{REPO_THEMES}/contents/themes-index.json"
+    try:
+        meta = json.loads(run_gh(["gh", "api", "--method", "GET", path, "-f", "ref=main"]))
+    except RuntimeError as error:
+        if "(HTTP 404)" not in str(error):
+            raise
+        meta = None
+    if args.source:
+        base = read_catalog_file(args.source)
+    elif meta is None:
+        if not os.path.isfile(LOCAL_INDEX_PATH):
+            raise RuntimeError("Каталог main відсутній. Передайте повний локальний каталог через --source.")
+        base = read_catalog_file(LOCAL_INDEX_PATH)
+    else:
+        base = json.loads(base64.b64decode(meta["content"]))
+    missing = set(vis) - {entry["id"] for entry in base["themes"]}
+    if missing:
+        raise RuntimeError("У базовому каталозі бракує тем: " + ", ".join(sorted(missing)))
+
+    tag = json.loads(run_gh(["gh", "release", "view", "--repo", REPO_THEMES, "--json", "tagName"]))["tagName"]
     full_index, legacy_index = build_catalogs(base, vis)
 
     full_bytes = (json.dumps(full_index, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     legacy_bytes = (json.dumps(legacy_index, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
 
     # 1. Commit full themes-index.json (with enabled flags) to oktirus/OktiTVThemes main branch
-    existing_sha = None
-    try:
-        meta = json.loads(run_gh(["gh", "api", f"repos/{REPO_THEMES}/contents/themes-index.json"]))
-        existing_sha = meta.get("sha")
-    except RuntimeError:
-        existing_sha = None
-
     enabled_list = ", ".join(t["id"] for t in legacy_index["themes"]) or "none"
     payload = {
         "message": f"Update theme visibility (enabled: {enabled_list})",
         "content": base64.b64encode(full_bytes).decode("ascii"),
         "branch": "main",
     }
-    if existing_sha:
-        payload["sha"] = existing_sha
+    if meta is not None:
+        payload["sha"] = meta["sha"]
     run_gh(
-        ["gh", "api", "-X", "PUT", f"repos/{REPO_THEMES}/contents/themes-index.json", "--input", "-"],
+        ["gh", "api", "-X", "PUT", path, "--input", "-"],
         input_bytes=json.dumps(payload).encode("utf-8"),
     )
     print(f"Оновлено {REPO_THEMES}/main/themes-index.json")
 
     # 2. Update latest release asset themes-index.json with filtered enabled themes for older TV clients
-    tag = json.loads(run_gh(["gh", "release", "view", "--repo", REPO_THEMES, "--json", "tagName"]))["tagName"]
     with tempfile.TemporaryDirectory(prefix="okti-catalog-pub-") as tmp:
         rel_file = os.path.join(tmp, "themes-index.json")
         with open(rel_file, "wb") as f:
@@ -221,10 +232,23 @@ def cmd_publish(args) -> int:
         run_gh(["gh", "release", "upload", tag, rel_file, "--repo", REPO_THEMES, "--clobber"])
     print(f"Оновлено реліз {REPO_THEMES}@{tag} (themes-index.json, доступні: builtin, {enabled_list})")
 
-    # 3. Readback verification of both live endpoints
-    live_release = fetch_json(RELEASE_INDEX_URL)
-    live_rel_ids = [t["id"] for t in live_release.get("themes", [])]
-    print(f"Readback releases/latest : {live_rel_ids}")
+    # Both endpoints can briefly serve the previous catalog after publication.
+    for label, url, expected in (
+        ("main/themes-index.json", RAW_INDEX_URL, full_index),
+        ("releases/latest", RELEASE_INDEX_URL, legacy_index),
+    ):
+        for attempt in range(5):
+            try:
+                if fetch_json(f"{url}?okti={time.time_ns()}") == expected:
+                    print(f"Перевірено опублікований каталог {label}")
+                    break
+            except urllib.error.URLError:
+                if attempt == 4:
+                    raise
+            if attempt < 4:
+                time.sleep(2)
+        else:
+            raise RuntimeError(f"Опублікований каталог {label} відрізняється від очікуваного.")
     return 0
 
 

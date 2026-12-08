@@ -59,16 +59,23 @@ public final class ThemeInstaller {
 
     public static ThemeDescriptor installFromZipFile(Context context, File zipFile, String expectedSha256,
                                                      Installation installation) throws IOException, JSONException {
-        return installFromZipFile(context, zipFile, expectedSha256, null, installation);
+        return installFromZipFile(context, zipFile, expectedSha256, null, installation, false);
     }
 
     public static ThemeDescriptor installCatalogPack(Context context, File zipFile, ThemeCatalogEntry entry,
                                                      Installation installation) throws IOException, JSONException {
-        return installFromZipFile(context, zipFile, entry.sha256, entry, installation);
+        return installFromZipFile(context, zipFile, entry.sha256, entry, installation, false);
+    }
+
+    /** Returns null if the installed pack was removed or is already at this version or newer. */
+    static ThemeDescriptor upgradeInstalledPack(Context context, File zipFile, ThemeCatalogEntry entry,
+                                                Installation installation) throws IOException, JSONException {
+        return installFromZipFile(context, zipFile, entry.sha256, entry, installation, true);
     }
 
     private static ThemeDescriptor installFromZipFile(Context context, File zipFile, String expectedSha256,
-                                                      ThemeCatalogEntry entry, Installation installation)
+                                                      ThemeCatalogEntry entry, Installation installation,
+                                                      boolean upgradeOnly)
             throws IOException, JSONException {
         installation.checkCancelled();
         if (zipFile == null || !zipFile.isFile()) {
@@ -132,6 +139,13 @@ public final class ThemeInstaller {
             File finalDir = ThemeManager.getThemeDir(context, descriptor.id);
             // Share the lock with ThemeManager.deleteTheme and other installs during the swap.
             synchronized (ThemeManager.class) {
+                if (upgradeOnly) {
+                    File installedManifest = new File(finalDir, "theme.json");
+                    if (!installedManifest.isFile()) return null;
+                    try (InputStream input = new FileInputStream(installedManifest)) {
+                        if (ThemeParser.parse(input).version >= descriptor.version) return null;
+                    }
+                }
                 installation.beginCommit();
                 File backupDir = new File(themesRoot, descriptor.id + ".old");
                 deleteRecursively(backupDir);

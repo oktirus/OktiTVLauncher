@@ -75,7 +75,7 @@ public class ThemeStorePanel extends FrameLayout {
     private List<ThemeCatalogEntry> remoteCatalog = new ArrayList<>();
     private ThemeStoreClient activeClient;
     private ThemeInstaller.Installation activeInstallation;
-    private String busyThemeId;
+    private volatile String busyThemeId;
     private int busyPercent;
     private TextView activeCancelChip;
     private volatile boolean disposed;
@@ -174,29 +174,35 @@ public class ThemeStorePanel extends FrameLayout {
 
     public void setCatalogForTesting(List<ThemeCatalogEntry> entries) {
         cancelActiveOperation();
-        applyCatalog(entries);
+        applyCatalog(new ThemeStoreClient.Catalog(entries, false));
         cachedInstalled.clear();
         cachedInstalled.addAll(ThemeManager.listInstalledThemes(getContext()));
         renderRows(cachedInstalled);
     }
 
-    private void applyCatalog(List<ThemeCatalogEntry> entries) {
-        this.remoteCatalog = entries != null ? new ArrayList<>(entries) : new ArrayList<>();
+    private void applyCatalog(ThemeStoreClient.Catalog catalog) {
+        remoteCatalog = catalog.entries;
         disabledThemeIds.clear();
-        for (ThemeCatalogEntry entry : remoteCatalog) {
-            if (!entry.enabled && !ThemeManager.BUILTIN_THEME_ID.equals(entry.id)) {
-                disabledThemeIds.add(entry.id);
-            }
-        }
+        disabledThemeIds.addAll(catalog.disabledIds(prefs.getDisabledThemeIds()));
         prefs.setDisabledThemeIds(disabledThemeIds);
+    }
+
+    public boolean isBusy() {
+        return busyThemeId != null;
     }
 
     public void refreshCatalog() {
         refreshCatalog(false);
     }
 
-    public void refreshCatalogSilentlyIfEmpty() {
-        if (remoteCatalog.isEmpty()) refreshCatalog(true);
+    public void refreshCatalogSilently() {
+        Set<String> savedDisabledIds = prefs.getDisabledThemeIds();
+        if (!disabledThemeIds.equals(savedDisabledIds)) {
+            disabledThemeIds.clear();
+            disabledThemeIds.addAll(savedDisabledIds);
+            renderRows(cachedInstalled);
+        }
+        refreshCatalog(true);
     }
 
     private void refreshCatalog(boolean silent) {
@@ -207,11 +213,11 @@ public class ThemeStorePanel extends FrameLayout {
         activeClient = client;
         networkExecutor.execute(() -> {
             try {
-                List<ThemeCatalogEntry> entries = client.fetchCatalog();
+                ThemeStoreClient.Catalog catalog = client.fetchCatalog();
                 mainHandler.post(() -> {
                     if (!isCurrentOperation(client)) return;
                     activeClient = null;
-                    applyCatalog(entries);
+                    applyCatalog(catalog);
                     hideStatus();
                     rebuild();
                 });
@@ -271,27 +277,25 @@ public class ThemeStorePanel extends FrameLayout {
         }
 
         // 1. All visible installed themes first (remotely disabled inactive themes are hidden)
-        int visibleInstalledCount = 0;
-        long visibleExternalBytes = 0L;
+        long installedBytes = 0L;
         for (ThemeManager.InstalledThemeSummary s : installed) {
+            installedBytes += s.sizeBytes;
             ThemeCatalogEntry remote = remoteMap.get(s.id);
             boolean isActive = s.id.equals(activeId);
             boolean disabled = !s.builtin && disabledThemeIds.contains(s.id);
             if (disabled && !isActive) continue;
-            visibleInstalledCount++;
-            visibleExternalBytes += s.sizeBytes;
-            boolean hasUpdate = !disabled && remote != null && remote.enabled && remote.version > s.version;
+            boolean hasUpdate = !disabled && remote != null && remote.version > s.version;
             listHost.addView(buildThemeRow(s.id, s.name, s.subtitle, s.version,
                     s.builtin ? 0L : s.sizeBytes, true, s.builtin, isActive, hasUpdate, remote));
         }
 
         summaryText.setText(String.format(Locale.ROOT,
                 "Встановлено тем: %d  •  Зайнято на TV: %.1f МБ",
-                visibleInstalledCount, visibleExternalBytes / (1024.0 * 1024.0)));
+                installed.size(), installedBytes / (1024.0 * 1024.0)));
 
         // 2. Available enabled remote themes not yet installed
         for (ThemeCatalogEntry remote : remoteCatalog) {
-            if (!remote.enabled || installedMap.containsKey(remote.id)) continue;
+            if (disabledThemeIds.contains(remote.id) || installedMap.containsKey(remote.id)) continue;
             listHost.addView(buildThemeRow(remote.id, remote.name, remote.subtitle, remote.version,
                     remote.bytes, false, false, false, false, remote));
         }
@@ -369,7 +373,8 @@ public class ThemeStorePanel extends FrameLayout {
         LinearLayout info = new LinearLayout(ctx);
         info.setOrientation(LinearLayout.VERTICAL);
 
-        String badge = active ? " · АКТИВНА"
+        String badge = active
+                ? (hasUpdate && !requiresNewCore ? " · АКТИВНА · ОНОВЛЕННЯ" : " · АКТИВНА")
                 : (hasUpdate && !requiresNewCore ? " · ОНОВЛЕННЯ" : (installed ? " · ВСТАНОВЛЕНА" : ""));
         TextView titleTv = new TextView(ctx);
         titleTv.setText(name + badge);

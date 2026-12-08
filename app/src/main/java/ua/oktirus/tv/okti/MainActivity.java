@@ -43,6 +43,7 @@ import ua.oktirus.tv.okti.panels.ScenesPanel;
 import ua.oktirus.tv.okti.panels.SettingsPanel;
 import ua.oktirus.tv.okti.panels.ThemeStorePanel;
 import ua.oktirus.tv.okti.prefs.PreferencesManager;
+import ua.oktirus.tv.okti.store.ThemeAutoUpdateController;
 import ua.oktirus.tv.okti.store.ThemeInstaller;
 import ua.oktirus.tv.okti.theme.ActiveTheme;
 import ua.oktirus.tv.okti.theme.ThemeDescriptor;
@@ -81,6 +82,8 @@ public class MainActivity extends Activity {
     private AudioController audioController;
     private HomeScreenSetup homeSetup;
     private UpdateController updateController;
+    private ThemeAutoUpdateController themeAutoUpdateController;
+    private boolean resumed;
     private LauncherResourceMonitor resourceMonitor;
 
     private FrameLayout rootContainer;
@@ -115,7 +118,7 @@ public class MainActivity extends Activity {
     private LibraryPanel libraryPanel;
     private OrderPanel orderPanel;
     private SettingsPanel settingsPanel;
-    private ThemeStorePanel themeStorePanel;
+    private volatile ThemeStorePanel themeStorePanel;
     private AppContextMenuPanel contextMenuPanel;
     private ThemeRunnerView runnerView;
     private final ExecutorService importExecutor = Executors.newSingleThreadExecutor();
@@ -174,6 +177,28 @@ public class MainActivity extends Activity {
                 }
         );
         updateController.restoreAvailability();
+
+        themeAutoUpdateController = new ThemeAutoUpdateController(
+                this,
+                () -> resumed && hasWindowFocus() && !isAnyPanelVisible()
+                        && !audioController.isLaunching()
+                        && !homeSetup.isPromptShowing()
+                        && (updateController == null || !updateController.isShowing())
+                        && (ambientOverlay == null || ambientOverlay.getVisibility() != View.VISIBLE),
+                () -> {
+                    ThemeStorePanel store = themeStorePanel;
+                    return store != null && store.isBusy();
+                },
+                new ThemeAutoUpdateController.Listener() {
+                    @Override public void onActiveThemeUpdated(String themeId) {
+                        switchThemeAndRecreate(themeId);
+                    }
+                    @Override public void onPackUpdated(String themeId) {
+                        ThemeStorePanel store = themeStorePanel;
+                        if (store != null) store.onInstalledPackChanged(themeId);
+                    }
+                }
+        );
 
         appManager.reloadAppsAsync(this::onAppsInventoryReady);
 
@@ -933,6 +958,7 @@ public class MainActivity extends Activity {
         homeShell.setVisibility(View.VISIBLE);
         resetIdleTimer();
         dockView.post(this::restoreHomeFocus);
+        if (themeAutoUpdateController != null) themeAutoUpdateController.onHomeAvailable();
     }
 
     private boolean isAnyPanelVisible() {
@@ -999,6 +1025,7 @@ public class MainActivity extends Activity {
             restoreHomeFocus();
         });
         if (offerUpdate && updateController != null) updateController.onHomeAvailable();
+        if (themeAutoUpdateController != null) themeAutoUpdateController.onHomeAvailable();
     }
 
     private void openRunnerGame() {
@@ -1013,6 +1040,7 @@ public class MainActivity extends Activity {
 
     private void openThemeStorePanel() {
         if (toastOverlay != null) toastOverlay.clear();
+        if (themeAutoUpdateController != null) themeAutoUpdateController.cancel();
         if (themeStorePanel == null) {
             themeStorePanel = new ThemeStorePanel(this);
             themeStorePanel.setListener(new ThemeStorePanel.OnThemeStoreListener() {
@@ -1032,7 +1060,7 @@ public class MainActivity extends Activity {
             themeStorePanel.rebuild();
         }
         showPanel(themeStorePanel);
-        themeStorePanel.refreshCatalogSilentlyIfEmpty();
+        themeStorePanel.refreshCatalogSilently();
         themeStorePanel.focusInitial();
     }
 
@@ -1366,6 +1394,7 @@ public class MainActivity extends Activity {
         if (audioController != null) audioController.release();
         if (appManager != null) appManager.release();
         if (updateController != null) updateController.close();
+        if (themeAutoUpdateController != null) themeAutoUpdateController.close();
         if (homeSetup != null) homeSetup.close();
     }
 
@@ -1397,14 +1426,14 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (ThemeManager.isActivePackChanged()) {
-            switchThemeAndRecreate(prefs.getActiveThemeId());
-            return;
-        }
+        resumed = true;
         if (homeSetup != null) homeSetup.onResume();
         if (updateController != null) {
             updateController.onResume();
             updateController.checkAutomatically();
+        }
+        if (themeAutoUpdateController != null) {
+            themeAutoUpdateController.checkAutomatically();
         }
         if (backgroundView != null) backgroundView.resume();
         if (focusOverlay != null) focusOverlay.resume();
@@ -1427,6 +1456,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        resumed = false;
         super.onPause();
         mainHandler.removeCallbacks(clockTick);
         mainHandler.removeCallbacks(sceneRotationRunnable);
@@ -1448,6 +1478,7 @@ public class MainActivity extends Activity {
         super.onWindowFocusChanged(hasFocus);
         if (!hasFocus) TVKeyHelper.cancelPendingPress(getCurrentFocus());
         if (hasFocus) {
+            if (themeAutoUpdateController != null) themeAutoUpdateController.onHomeAvailable();
             applyImmersiveFullscreen();
             if (homeSetup != null) {
                 homeSetup.onWindowFocus();
@@ -1497,6 +1528,7 @@ public class MainActivity extends Activity {
         if (audioController != null && audioController.cancelPendingLaunch()) {
             toastOverlay.clear();
             updateController.onHomeAvailable();
+            if (themeAutoUpdateController != null) themeAutoUpdateController.onHomeAvailable();
             return;
         }
         if (ambientOverlay != null && ambientOverlay.getVisibility() == View.VISIBLE) {
