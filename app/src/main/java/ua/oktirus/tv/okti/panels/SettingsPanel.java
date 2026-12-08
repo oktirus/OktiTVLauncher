@@ -11,6 +11,7 @@ import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ListPopupWindow;
 import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
@@ -63,6 +64,7 @@ public class SettingsPanel extends FrameLayout {
     private LinearLayout audioPage;
     private LinearLayout activePage;
     private View openedGroupButton;
+    private View themeStoreRow;
 
     private TextView effectsValueText;
     private TextView audioGroupValueText;
@@ -71,6 +73,9 @@ public class SettingsPanel extends FrameLayout {
     private TextView updateValueText;
     private TextView musicCountdown;
     private TextView techniquePreviewLabel;
+    private Spinner musicSpinner;
+    private List<MusicTrack> musicTracks = List.of();
+    private ListPopupWindow musicPicker;
     private final Runnable musicCountdownTick = this::refreshMusicCountdown;
 
     private OnSettingsActionListener listener;
@@ -113,6 +118,7 @@ public class SettingsPanel extends FrameLayout {
         if (effectsValueText != null) effectsValueText.setText(findTechniqueName(prefs.getTechnique()));
         if (techniquePreviewLabel != null) techniquePreviewLabel.setText(findTechniqueName(prefs.getTechnique()));
         if (audioGroupValueText != null) audioGroupValueText.setText(prefs.isAudioEnabled() ? "Увімкнено" : "Вимкнено");
+        syncMusicSpinner();
         if (activePage != mainMenu) {
             removeCallbacks(musicCountdownTick);
             showPage(mainMenu, mainTitle);
@@ -135,6 +141,10 @@ public class SettingsPanel extends FrameLayout {
         } else {
             sheetContainer.getCloseButton().requestFocus();
         }
+    }
+
+    public void focusThemeStoreRow() {
+        if (themeStoreRow == null || !themeStoreRow.requestFocus()) focusInitial();
     }
 
     public void updateHomeStatus(boolean isDefault, boolean redirectEnabled) {
@@ -203,6 +213,7 @@ public class SettingsPanel extends FrameLayout {
         View row = createLinkRowWithRef(title, subtitle, refOut, v -> {
             openedGroupButton = v;
             showPage(page, title);
+            if (page == audioPage) syncMusicSpinner();
             if (page.getChildCount() > 0) page.getChildAt(0).requestFocus();
             refreshMusicCountdown();
         });
@@ -216,10 +227,10 @@ public class SettingsPanel extends FrameLayout {
         LinearLayout appearance = createPage();
         addGroup(konoha ? "Вигляд" : "Оформлення та теми", theme.descriptor().name, appearance);
 
-        View storeRow = createLinkRow("Магазин тем", theme.descriptor().name, v -> {
+        themeStoreRow = createLinkRow("Магазин тем", theme.descriptor().name, v -> {
             if (listener != null) listener.onThemeStoreRequested();
         });
-        if (!konoha) appearance.addView(storeRow);
+        if (!konoha) appearance.addView(themeStoreRow);
         appearance.addView(createLinkRowWithRef(konoha ? "Техніка навігації" : "Ефекти фокусу",
                 findTechniqueName(prefs.getTechnique()),
                 ref -> effectsValueText = ref, v -> {
@@ -246,7 +257,7 @@ public class SettingsPanel extends FrameLayout {
         View ambientRow = createLinkRow(konoha ? "Тиха мить" : "Увімкнути режим спокою", konoha ? "Увійти" : "Зараз", v -> {
             if (listener != null) listener.onAmbientRequested();
         });
-        appearance.addView(konoha ? storeRow : ambientRow);
+        appearance.addView(konoha ? themeStoreRow : ambientRow);
 
         // 2. Audio & Music
         LinearLayout audio = createPage();
@@ -262,6 +273,7 @@ public class SettingsPanel extends FrameLayout {
                     if (audioGroupValueText != null) audioGroupValueText.setText(checked ? "Увімкнено" : "Вимкнено");
                     if (!checked) audioController.stopTechniquePreview();
                     audioController.updateMusic();
+                    syncMusicSpinner();
                     refreshMusicCountdown();
                     audioController.playUiSound();
                 }));
@@ -283,11 +295,23 @@ public class SettingsPanel extends FrameLayout {
                 musicSwitch, prefs.isAmbienceEnabled(), (sw, checked) -> {
                     prefs.setAmbienceEnabled(checked);
                     audioController.updateMusic();
+                    syncMusicSpinner();
                     refreshMusicCountdown();
                 }));
 
         if (!CatalogData.getMusicTracks().isEmpty()) {
-            Spinner musicSpinner = createStyledSpinner(context);
+            Spinner musicSpinner = new Spinner(context, Spinner.MODE_DIALOG) {
+                @Override public boolean performClick() {
+                    showMusicPicker();
+                    return true;
+                }
+
+                @Override protected void onDetachedFromWindow() {
+                    if (musicPicker != null) musicPicker.dismiss();
+                    super.onDetachedFromWindow();
+                }
+            };
+            styleSpinner(musicSpinner);
             setupMusicSpinner(musicSpinner);
             audio.addView(createSpinnerRow(konoha ? "Початковий трек" : "Мелодія",
                     konoha ? "Naruto OST · MUSASHI PROJECT" : "Обраний трек активної теми.", musicSpinner));
@@ -368,11 +392,11 @@ public class SettingsPanel extends FrameLayout {
 
         // 4. System & Updates
         LinearLayout sys = createPage();
-        addGroup(konoha ? "Про Коноху та ресурси" : "Система й оновлення", "CPU/RAM, версія Okti TV", sys);
+        addGroup(konoha ? "Про Коноху та ресурси" : "Система й оновлення", "CPU, RAM, диск і версія Okti TV", sys);
 
         OktiSwitch resSwitch = new OktiSwitch(context);
-        sys.addView(createSwitchRow(konoha ? "Показувати CPU та RAM" : "Монітор ресурсів",
-                "Використання ресурсів лаунчером на головному екрані.",
+        sys.addView(createSwitchRow(konoha ? "Показувати ресурси" : "Монітор ресурсів",
+                "CPU лаунчера, зайнята RAM телевізора та вільне місце.",
                 resSwitch, prefs.shouldShowResources(), (sw, checked) -> {
                     prefs.setShowResources(checked);
                     if (listener != null) listener.onResourcesChanged(checked);
@@ -601,13 +625,18 @@ public class SettingsPanel extends FrameLayout {
 
     private Spinner createStyledSpinner(Context ctx) {
         Spinner sp = new Spinner(ctx, Spinner.MODE_DROPDOWN);
+        styleSpinner(sp);
+        return sp;
+    }
+
+    private void styleSpinner(Spinner sp) {
+        Context ctx = sp.getContext();
         sp.setFocusable(true);
         sp.setFocusableInTouchMode(true);
         ThemePalette pal = ActiveTheme.current().palette();
         sp.setBackground(ActiveTheme.createRoundedBorder(
                 pal.panelEnd, Color.argb(120, Color.red(pal.accent), Color.green(pal.accent), Color.blue(pal.accent)),
                 ActiveTheme.dp(ctx, 10), ActiveTheme.dp(ctx, 1)));
-        return sp;
     }
 
     private ArrayAdapter<String> createAdapter(List<String> labels) {
@@ -703,39 +732,68 @@ public class SettingsPanel extends FrameLayout {
     }
 
     private void setupMusicSpinner(Spinner sp) {
-        List<MusicTrack> tracks = CatalogData.getMusicTracks();
+        musicSpinner = sp;
+        musicTracks = CatalogData.getMusicTracks();
         List<String> labels = new ArrayList<>();
-        for (MusicTrack mt : tracks) labels.add(mt.getTitle());
-        sp.setAdapter(createAdapter(labels));
-        String cur = audioController.displayedMusicTrack();
-        for (int i = 0; i < tracks.size(); i++) if (tracks.get(i).getId().equals(cur)) sp.setSelection(i, false);
-        sp.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            private String shownTrack = cur;
-
-            @Override public void onItemSelected(AdapterView<?> parent, View view, int pos, long id) {
-                String chosen = tracks.get(pos).getId();
-                if (!chosen.equals(shownTrack)) {
-                    shownTrack = chosen;
-                    audioController.selectMusicTrack(chosen);
-                    refreshMusicCountdown();
-                }
+        for (MusicTrack mt : musicTracks) labels.add(mt.getTitle());
+        ArrayAdapter<String> styled = createAdapter(labels);
+        sp.setAdapter(styled);
+        musicPicker = new ListPopupWindow(sp.getContext());
+        musicPicker.setAdapter(new ArrayAdapter<String>(sp.getContext(), android.R.layout.simple_spinner_item, labels) {
+            @Override public View getView(int position, View convertView, ViewGroup parent) {
+                return styled.getDropDownView(position, convertView, parent);
             }
-            @Override public void onNothingSelected(AdapterView<?> parent) {}
         });
+        musicPicker.setAnchorView(sp);
+        musicPicker.setModal(true);
+        musicPicker.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(ActiveTheme.current().palette().panelStart));
+        musicPicker.setOnItemClickListener((parent, view, position, id) -> {
+            musicPicker.dismiss();
+            audioController.selectMusicTrack(musicTracks.get(position).getId());
+            refreshMusicCountdown();
+        });
+        syncMusicSpinner();
+    }
+
+    private void showMusicPicker() {
+        if (musicTracks.isEmpty() || musicPicker.isShowing()) return;
+        syncMusicSpinner();
+        int maxWidth = getResources().getDisplayMetrics().widthPixels - ActiveTheme.dp(getContext(), 32);
+        musicPicker.setWidth(Math.min(maxWidth, ActiveTheme.dp(getContext(), 340)));
+        musicPicker.setDropDownGravity(Gravity.END);
+        musicPicker.show();
+        musicPicker.setSelection(musicSpinner.getSelectedItemPosition());
+    }
+
+    private void syncMusicSpinner() {
+        if (musicSpinner == null || musicTracks.isEmpty()) return;
+        String cur = audioController.displayedMusicTrack();
+        for (int i = 0; i < musicTracks.size(); i++) {
+            if (musicTracks.get(i).getId().equals(cur)) {
+                if (musicSpinner.getSelectedItemPosition() != i) {
+                    musicSpinner.setSelection(i, false);
+                }
+                return;
+            }
+        }
     }
 
     private void refreshMusicCountdown() {
         removeCallbacks(musicCountdownTick);
         if (musicCountdown == null || activePage != audioPage) return;
+        syncMusicSpinner();
+        if (prefs.isAudioEnabled() && prefs.isAmbienceEnabled() && prefs.isMusicRotationEnabled()
+                && musicTracks.size() > 1) {
+            postDelayed(musicCountdownTick, 1000L);
+        }
         long ms = audioController.millisecondsUntilNextTrack();
         if (ms < 0) {
             musicCountdown.setVisibility(GONE);
             return;
         }
-        long sec = ms / 1000L;
+        long sec = (ms + 999L) / 1000L;
         musicCountdown.setText(String.format(Locale.ROOT, "Наступний трек через %d:%02d", sec / 60, sec % 60));
         musicCountdown.setVisibility(VISIBLE);
-        postDelayed(musicCountdownTick, 1000L);
     }
 
     private void styleRow(GradientDrawable gd, boolean focused) {

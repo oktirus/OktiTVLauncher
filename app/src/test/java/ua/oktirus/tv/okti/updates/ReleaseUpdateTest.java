@@ -58,4 +58,73 @@ public class ReleaseUpdateTest {
         JSONObject badApp = sampleManifest("ua.konoha.tv.nativeparity", "OktiTV-0.2.0.apk", 1_500_000L);
         assertThrows(IOException.class, () -> ReleaseUpdate.parse(goodRepo, badApp));
     }
+
+    @Test
+    public void preservesEncodingOfReleaseTagWhenResolvingApk() throws Exception {
+        JSONObject manifest = sampleManifest("ua.oktirus.tv.okti", "OktiTV-1.4.1-debug.apk", 716_334L);
+        String base = "https://github.com/oktirus/OktiTVLauncher/releases/download/v1.4.1%23candidate/";
+        assertEquals(base + "OktiTV-1.4.1-debug.apk", ReleaseUpdate.parse(manifest, base + "update.json").apkUrl);
+    }
+
+    @Test
+    public void installCancellationAndCommitHaveOneHandoffPoint() throws Exception {
+        UpdateInstaller.Installation interrupted = new UpdateInstaller.Installation();
+        assertTrue(interrupted.cancel());
+        assertThrows(IOException.class, interrupted::beginCommit);
+
+        UpdateInstaller.Installation handedOff = new UpdateInstaller.Installation();
+        handedOff.beginCommit();
+        assertFalse(handedOff.cancel());
+        handedOff.checkCancelled();
+    }
+
+    @Test
+    public void latestUsesDirectReleaseDownloadAndPinsRedirectedTagWithoutApiHost() throws Exception {
+        JSONObject manifest = sampleManifest("ua.oktirus.tv.okti", "OktiTV-1.4.1-debug.apk", 716_334L);
+        java.util.List<String> visited = new java.util.ArrayList<>();
+        GitHubReleaseClient client = new GitHubReleaseClient(url -> {
+            String raw = url.toString();
+            visited.add(raw);
+            assertNotEquals("Must not hit rate-limited api.github.com", "api.github.com", url.getHost());
+            return new java.net.HttpURLConnection(url) {
+                @Override public void disconnect() {}
+                @Override public boolean usingProxy() { return false; }
+                @Override public void connect() {}
+                @Override public int getResponseCode() {
+                    if (raw.contains("/releases/latest/download/")) return 302;
+                    if (raw.contains("/releases/download/v1.4.1/")) return 302;
+                    return 200;
+                }
+                @Override public String getHeaderField(String name) {
+                    if (!"Location".equalsIgnoreCase(name)) return null;
+                    if (raw.contains("/releases/latest/download/")) {
+                        return "https://github.com/oktirus/OktiTVLauncher/releases/download/v1.4.1/update.json";
+                    }
+                    if (raw.contains("/releases/download/v1.4.1/")) {
+                        return "https://release-assets.githubusercontent.com/github-production-release-asset/1/update.json";
+                    }
+                    return null;
+                }
+                @Override public java.io.InputStream getInputStream() {
+                    return new java.io.ByteArrayInputStream(
+                            manifest.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                }
+            };
+        });
+
+        ReleaseUpdate update = client.latest();
+        assertEquals(2L, update.versionCode);
+        assertEquals("https://github.com/oktirus/OktiTVLauncher/releases/download/v1.4.1/OktiTV-1.4.1-debug.apk",
+                update.apkUrl);
+        assertEquals(3, visited.size());
+        assertEquals(ReleaseUpdate.LATEST_MANIFEST_URL, visited.get(0));
+
+        assertThrows(IOException.class, () -> ReleaseUpdate.parse(
+                manifest, "https://github.com/oktirus/OtherRepo/releases/download/v1.4.1/update.json"));
+        assertThrows(IOException.class, () -> ReleaseUpdate.parse(
+                manifest, "https://github.com/oktirus/OktiTVLauncher/releases/download/v1/../../evil/update.json"));
+        JSONObject traversalApk = sampleManifest("ua.oktirus.tv.okti", "..evil.apk", 716_334L);
+        assertThrows(IOException.class, () -> ReleaseUpdate.parse(
+                traversalApk, ReleaseUpdate.LATEST_MANIFEST_URL));
+    }
 }

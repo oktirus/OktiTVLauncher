@@ -26,6 +26,7 @@ final class MidnightGarlandRenderer {
     }
 
     void hopTo(float cx, float cy, float r, long nowMs) {
+        if (r <= 0f) return;
         if (!anchored) {
             anchor(cx, cy, r);
             return;

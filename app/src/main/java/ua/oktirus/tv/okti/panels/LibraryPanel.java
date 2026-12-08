@@ -255,7 +255,7 @@ public class LibraryPanel extends FrameLayout {
             filterButton.setNextFocusUpId(searchInput.getId());
             filterButton.setNextFocusRightId(orderButton.getId());
             filterButton.setNextFocusLeftId(filterButton.getId());
-            filterButton.setNextFocusDownId(orderButton.getNextFocusDownId());
+            filterButton.setNextFocusDownId(apps.isEmpty() ? filterButton.getId() : orderButton.getNextFocusDownId());
             orderButton.setNextFocusUpId(searchInput.getId());
             orderButton.setNextFocusLeftId(filterButton.getId());
             if (apps.isEmpty()) addCaption(gridHost, "Не знайдено жодного застосунку.", 0xffb9c8b8, 28);

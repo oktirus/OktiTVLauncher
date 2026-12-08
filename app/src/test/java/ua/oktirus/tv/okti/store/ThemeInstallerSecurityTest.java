@@ -77,6 +77,26 @@ public class ThemeInstallerSecurityTest {
     }
 
     @Test
+    public void catalogInstallationRequiresMatchingPackMetadata() throws Exception {
+        File zip = createZip("catalog.zip", new String[][]{
+                {"theme.json", minimalThemeJson("demo_pack", 2)}, {"scenes/s1.jpg", "asset"}
+        });
+        String hash = ThemeInstaller.sha256(zip);
+        for (ThemeCatalogEntry mismatch : new ThemeCatalogEntry[] {
+                new ThemeCatalogEntry("other_pack", "", "", 2, 1, zip.length(), hash, "", ""),
+                new ThemeCatalogEntry("demo_pack", "", "", 3, 1, zip.length(), hash, "", ""),
+                new ThemeCatalogEntry("demo_pack", "", "", 2, 2, zip.length(), hash, "", "")
+        }) {
+            assertThrows(IOException.class, () -> ThemeInstaller.installCatalogPack(
+                    context, zip, mismatch, new ThemeInstaller.Installation()));
+            assertFalse(ThemeManager.getThemeDir(context, "demo_pack").exists());
+        }
+        ThemeCatalogEntry match = new ThemeCatalogEntry("demo_pack", "", "", 2, 1, zip.length(), hash, "", "");
+        assertEquals("demo_pack", ThemeInstaller.installCatalogPack(
+                context, zip, match, new ThemeInstaller.Installation()).id);
+    }
+
+    @Test
     public void rejectsBuiltinOverwrite() throws Exception {
         File zip = createZip("builtin_spoof.zip", new String[][]{
                 {"theme.json", minimalThemeJson("builtin", 99)},
@@ -134,11 +154,54 @@ public class ThemeInstallerSecurityTest {
         ThemeDescriptor d2 = ThemeInstaller.installFromZipFile(context, v2, ThemeInstaller.sha256(v2));
         assertEquals(2, d2.version);
 
-        ActiveTheme upgraded = ThemeManager.loadAndActivate(context, "demo_pack");
+        assertTrue(ThemeManager.isActivePackChanged());
+        ActiveTheme upgraded = ThemeManager.ensureInitialized(context);
         assertEquals("Test demo_pack v2", upgraded.descriptor().name);
+        assertFalse(ThemeManager.isActivePackChanged());
 
         // Deleting active theme safely falls back to builtin
         assertTrue(ThemeManager.deleteTheme(context, "demo_pack"));
         assertEquals("builtin", ActiveTheme.current().descriptor().id);
+    }
+
+    @Test
+    public void themeStoreFetchCatalogUsesDirectReleaseDownloadWithoutApiHost() throws Exception {
+        String catalogJson = "{\"schemaVersion\":1,\"themes\":[{"
+                + "\"id\":\"midnight\",\"name\":\"Українське Різдво\",\"subtitle\":\"Тест\","
+                + "\"version\":13,\"minCoreVersion\":5,\"bytes\":1024,"
+                + "\"sha256\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\","
+                + "\"zipUrl\":\"https://github.com/oktirus/OktiTVThemes/releases/download/v2/theme-midnight-v13.zip\""
+                + "}]}";
+        java.util.List<String> visited = new java.util.ArrayList<>();
+        ThemeStoreClient client = new ThemeStoreClient(url -> {
+            String raw = url.toString();
+            visited.add(raw);
+            assertNotEquals("Theme Store must not hit rate-limited api.github.com", "api.github.com", url.getHost());
+            return new java.net.HttpURLConnection(url) {
+                @Override public void disconnect() {}
+                @Override public boolean usingProxy() { return false; }
+                @Override public void connect() {}
+                @Override public int getResponseCode() {
+                    return raw.contains("release-assets.githubusercontent.com") ? 200 : 302;
+                }
+                @Override public String getHeaderField(String name) {
+                    if (!"Location".equalsIgnoreCase(name)) return null;
+                    if (raw.contains("/releases/latest/download/")) {
+                        return "https://github.com/oktirus/OktiTVThemes/releases/download/v2/themes-index.json";
+                    }
+                    return "https://release-assets.githubusercontent.com/github-production-release-asset/2/themes-index.json";
+                }
+                @Override public java.io.InputStream getInputStream() {
+                    return new java.io.ByteArrayInputStream(catalogJson.getBytes(StandardCharsets.UTF_8));
+                }
+            };
+        });
+
+        java.util.List<ThemeCatalogEntry> entries = client.fetchCatalog();
+        assertEquals(1, entries.size());
+        assertEquals("midnight", entries.get(0).id);
+        assertEquals(13, entries.get(0).version);
+        assertEquals(3, visited.size());
+        assertEquals(ThemeStoreClient.CATALOG_URL, visited.get(0));
     }
 }

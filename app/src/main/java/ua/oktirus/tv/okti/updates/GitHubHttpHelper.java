@@ -46,6 +46,22 @@ public final class GitHubHttpHelper {
             String msgRateLimit,
             String msgHttpPrefix
     ) throws IOException {
+        return openWithRedirects(address, opener, activeTracker, cancellationCheck,
+                userAgent, readTimeoutMs, msg404, msgRateLimit, msgHttpPrefix, null);
+    }
+
+    public static HttpURLConnection openWithRedirects(
+            String address,
+            ConnectionOpener opener,
+            Consumer<HttpURLConnection> activeTracker,
+            CancellationCheck cancellationCheck,
+            String userAgent,
+            int readTimeoutMs,
+            String msg404,
+            String msgRateLimit,
+            String msgHttpPrefix,
+            Consumer<URL> visitedUrlTracker
+    ) throws IOException {
         URL url;
         try {
             url = URI.create(address).toURL();
@@ -56,17 +72,22 @@ public final class GitHubHttpHelper {
         for (int redirect = 0; redirect < 6; redirect++) {
             cancellationCheck.check();
             validateGitHubUrl(url.toString());
+            if (visitedUrlTracker != null) visitedUrlTracker.accept(url);
             HttpURLConnection conn = opener.open(url);
             activeTracker.accept(conn);
             conn.setConnectTimeout(10_000);
             conn.setReadTimeout(readTimeoutMs);
             conn.setInstanceFollowRedirects(false);
             conn.setRequestProperty("User-Agent", userAgent);
-            conn.setRequestProperty("Accept", "application/vnd.github+json");
+            if ("api.github.com".equals(url.getHost())) {
+                conn.setRequestProperty("Accept", "application/vnd.github+json");
+            }
 
             int code;
             try {
+                cancellationCheck.check();
                 code = conn.getResponseCode();
+                cancellationCheck.check();
             } catch (IOException error) {
                 conn.disconnect();
                 activeTracker.accept(null);

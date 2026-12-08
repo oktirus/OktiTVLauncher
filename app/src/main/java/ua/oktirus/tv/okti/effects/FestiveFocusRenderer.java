@@ -81,7 +81,7 @@ final class FestiveFocusRenderer {
             sleigh.launch(cx, cy, radius, now);
             return;
         }
-        if (!positioned) return;
+        if (!positioned || radius <= 0f) return;
         sample(now);
         startX = x;
         startY = y;

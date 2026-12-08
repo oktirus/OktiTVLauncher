@@ -1,6 +1,5 @@
 package ua.oktirus.tv.okti.store;
 
-import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -53,19 +52,11 @@ public final class ThemeStoreClient {
         return cancelled.get();
     }
 
+    public static final String CATALOG_URL =
+            "https://github.com/" + ThemeCatalogEntry.REPOSITORY + "/releases/latest/download/themes-index.json";
+
     public List<ThemeCatalogEntry> fetchCatalog() throws IOException, JSONException {
-        JSONObject release = readJson("https://api.github.com/repos/" + ThemeCatalogEntry.REPOSITORY + "/releases/latest");
-        JSONArray assets = release.getJSONArray("assets");
-        String indexUrl = null;
-        for (int i = 0; i < assets.length(); i++) {
-            JSONObject a = assets.getJSONObject(i);
-            if ("themes-index.json".equals(a.optString("name"))) {
-                indexUrl = a.getString("browser_download_url");
-                break;
-            }
-        }
-        if (indexUrl == null) throw new IOException("Каталог themes-index.json ще не опубліковано.");
-        return ThemeCatalogEntry.parseCatalog(readJson(indexUrl));
+        return ThemeCatalogEntry.parseCatalog(readJson(CATALOG_URL));
     }
 
     public File downloadThemeZip(ThemeCatalogEntry entry, File downloadDir, IntConsumer progress) throws IOException {

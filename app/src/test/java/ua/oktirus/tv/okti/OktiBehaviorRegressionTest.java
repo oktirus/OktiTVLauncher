@@ -51,6 +51,7 @@ import java.nio.charset.StandardCharsets;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -194,6 +195,20 @@ public class OktiBehaviorRegressionTest {
             listHost.getChildAt(2).addFocusables(row2Btns, View.FOCUS_FORWARD);
             assertEquals("DPAD_DOWN must target next row's primary action chip",
                     row2Btns.get(0).getId(), row1Btns.get(0).getNextFocusDownId());
+
+            activity.onBackPressed();
+            Method openSettings = MainActivity.class.getDeclaredMethod("openSettingsPanel");
+            openSettings.setAccessible(true);
+            openSettings.invoke(activity);
+            SettingsPanel settings = getField(activity, "settingsPanel");
+            LinearLayout menu = getField(settings, "mainMenu");
+            menu.getChildAt(0).performClick();
+            View storeOpener = getField(settings, "themeStoreRow");
+            assertTrue(storeOpener.performClick());
+            activity.onBackPressed();
+            ViewGroup panel = getField(activity, "panelContainer");
+            assertSame(settings, panel.getChildAt(0));
+            assertSame(storeOpener, settings.findFocus());
         } finally {
             controller.pause().stop().destroy();
         }
@@ -672,6 +687,114 @@ public class OktiBehaviorRegressionTest {
             assertEquals(otherBest, prefs.getRunnerBest(otherHero));
         } finally {
             rv.release();
+        }
+    }
+
+    @Test
+    public void focusOverlayFlushesUnderlayWhenAnimatedEffectSettlesOrMotionDisables() throws Exception {
+        Context app = RuntimeEnvironment.getApplication();
+        ThemeManager.loadAndActivate(app, ThemeManager.BUILTIN_THEME_ID);
+
+        final boolean[] idle = {false};
+        ua.oktirus.tv.okti.effects.FocusEffectDriver animatedUnderlayDriver =
+                new ua.oktirus.tv.okti.effects.FocusEffectDriver() {
+                    @Override public void drawEffect(android.graphics.Canvas c, String id, android.graphics.RectF b, double s, boolean m) {}
+                    @Override public void drawStaticPreview(android.graphics.Canvas c, String id, android.graphics.RectF b) {}
+                    @Override public boolean isElevatedAboveDock(String id) { return true; }
+                    @Override public boolean hasAnimatedUnderlay(String id) { return true; }
+                    @Override public boolean isEffectIdle(String id, long nowMs) { return idle[0]; }
+                    @Override public void onFocusMoved(String id, android.graphics.RectF f, android.graphics.RectF t) {}
+                    @Override public void clearCache() {}
+                    @Override public void release() {}
+                };
+
+        ua.oktirus.tv.okti.views.FocusOverlayView overlay = new ua.oktirus.tv.okti.views.FocusOverlayView(app);
+        try {
+            overlay.setDriver(animatedUnderlayDriver);
+            overlay.createUnderlayView(app);
+            overlay.setEffectId("midnight_garland");
+            overlay.setTargetBounds(new android.graphics.RectF(100f, 100f, 200f, 200f));
+
+            Field lastAnim = ua.oktirus.tv.okti.views.FocusOverlayView.class.getDeclaredField("lastUnderlayAnimated");
+            lastAnim.setAccessible(true);
+            Field lastMotion = ua.oktirus.tv.okti.views.FocusOverlayView.class.getDeclaredField("lastUnderlayMotion");
+            lastMotion.setAccessible(true);
+
+            assertTrue("Underlay must be tracked as animated while effect is active", (Boolean) lastAnim.get(overlay));
+            // Transition to idle: next invalidateUnderlay() must flush once and clear lastUnderlayAnimated
+            idle[0] = true;
+            Method invUnderlay = ua.oktirus.tv.okti.views.FocusOverlayView.class.getDeclaredMethod("invalidateUnderlay");
+            invUnderlay.setAccessible(true);
+            invUnderlay.invoke(overlay);
+            assertFalse("Underlay must flush final settled frame when effect becomes idle", (Boolean) lastAnim.get(overlay));
+
+            // Toggling motion off must also flush underlay state immediately
+            overlay.setMotionEnabled(false);
+            assertFalse("Underlay must record reduced-motion transition", (Boolean) lastMotion.get(overlay));
+        } finally {
+            overlay.release();
+        }
+    }
+
+    @Test
+    public void settingsPanelSyncsMusicSpinnerWhileAudioPageRemainsOpen() throws Exception {
+        Context app = RuntimeEnvironment.getApplication();
+        java.io.File directory = ThemeManager.getThemeDir(app, "music_test");
+        assertTrue(directory.mkdirs());
+        java.nio.file.Files.write(new java.io.File(directory, "theme.json").toPath(), """
+                {"schemaVersion":1,"meta":{"id":"music_test","name":"Music test"},
+                 "scenes":[{"id":"s","title":"Scene","image":"scenes/s.webp","thumb":"scenes/t.webp"}],
+                 "techniques":[{"id":"t","name":"Effect","accentHex":"#ffffff"}],
+                 "musicTracks":[{"id":"a","title":"A","asset":"audio/a.ogg"},
+                                {"id":"b","title":"B","asset":"audio/b.ogg"}],
+                 "defaults":{"musicId":"a"}}
+                """.getBytes(StandardCharsets.UTF_8));
+        assertEquals("music_test", ThemeManager.loadAndActivate(app, "music_test").descriptor().id);
+        PreferencesManager prefs = new PreferencesManager(app);
+        prefs.setAudioEnabled(true);
+        prefs.setAmbienceEnabled(true);
+        prefs.setMusicRotationEnabled(true);
+        java.util.concurrent.atomic.AtomicReference<String> current = new java.util.concurrent.atomic.AtomicReference<>("a");
+        java.util.concurrent.atomic.AtomicReference<String> manual = new java.util.concurrent.atomic.AtomicReference<>();
+        AudioController audio = new AudioController(app, prefs) {
+            @Override public synchronized String displayedMusicTrack() { return current.get(); }
+            @Override public synchronized void selectMusicTrack(String trackId) {
+                manual.set(trackId);
+                current.set(trackId);
+            }
+        };
+        ActivityController<android.app.Activity> controller =
+                Robolectric.buildActivity(android.app.Activity.class).setup().visible();
+        try {
+            SettingsPanel settings = new SettingsPanel(controller.get(), prefs, audio);
+            controller.get().setContentView(settings);
+            var mainMenu = (LinearLayout) getField(settings, "mainMenu");
+            var audioPage = (LinearLayout) getField(settings, "audioPage");
+            for (int i = 0; i < mainMenu.getChildCount() && getField(settings, "activePage") != audioPage; i++) {
+                View row = mainMenu.getChildAt(i);
+                ArrayList<View> matches = new ArrayList<>();
+                row.findViewsWithText(matches, "Звук і музика", View.FIND_VIEWS_WITH_TEXT);
+                if (!matches.isEmpty()) row.performClick();
+            }
+            assertSame(audioPage, getField(settings, "activePage"));
+            android.widget.Spinner spinner = getField(settings, "musicSpinner");
+            assertEquals(0, spinner.getSelectedItemPosition());
+            assertTrue(spinner.performClick());
+            android.widget.ListPopupWindow picker = getField(settings, "musicPicker");
+            assertTrue(picker.isShowing());
+            current.set("b");
+            assertEquals(0, spinner.getSelectedItemPosition());
+            assertTrue(picker.getListView().performItemClick(null, 0, 0));
+            assertEquals("a", manual.get());
+            manual.set(null);
+            current.set("b");
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1100));
+            assertEquals(1, spinner.getSelectedItemPosition());
+            assertNull(manual.get());
+        } finally {
+            controller.pause().stop().destroy();
+            audio.release();
+            ThemeManager.deleteTheme(app, "music_test");
         }
     }
 }

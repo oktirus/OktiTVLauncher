@@ -121,7 +121,9 @@ public class AudioController {
                 loadSoundWithProvider(provider, hs.getId(), hs.getCueAsset());
             }
             for (var technique : techniques) {
+                if (disposed) return;
                 for (String role : new String[]{"focus", "confirm"}) {
+                    if (disposed) return;
                     String key = techniqueCueKey(technique.getId(), role);
                     String path = "audio/" + themeId + "-" + key + ".wav";
                     if (provider.exists(path)) loadSoundWithProvider(provider, key, path);
@@ -259,10 +261,16 @@ public class AudioController {
         try {
             int duration = musicPlayer.getDuration();
             if (duration <= 0) return -1L;
-            return Math.max(0, duration - overlapDuration(duration) - musicPlayer.getCurrentPosition());
+            return Math.max(0, duration - overlapDurationForTheme(duration) - musicPlayer.getCurrentPosition());
         } catch (IllegalStateException unavailable) {
             return -1L;
         }
+    }
+
+    private int overlapDurationForTheme(int duration) {
+        // Let the carols finish their last verse before repeating or rotating.
+        if ("midnight".equals(descriptor().id)) return 0;
+        return overlapDuration(duration);
     }
 
     private static int overlapDuration(int duration) {
@@ -449,11 +457,9 @@ public class AudioController {
             mainHandler.removeCallbacks(loopScheduleRunnable);
             loopScheduleRunnable = null;
         }
-        // Let the carols finish their last verse before repeating or rotating.
-        if ("midnight".equals(descriptor().id)) return;
         try {
             int duration = mp.getDuration();
-            final int fadeMs = overlapDuration(duration);
+            final int fadeMs = overlapDurationForTheme(duration);
             if (fadeMs == 0) return;
             int triggerMs = duration - fadeMs;
             int currentPos = 0;

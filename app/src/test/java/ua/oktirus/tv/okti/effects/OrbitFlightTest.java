@@ -62,4 +62,24 @@ public class OrbitFlightTest {
         flight.advance(315f, Y, RADIUS, 8500L, viewport, clearance);
         assertTrue(flight.x() <= viewport - margin);
     }
+
+    @Test
+    public void handlesZeroRadiusWithoutNaNInOrbitGarlandAndFestiveHops() {
+        OrbitFlight flight = new OrbitFlight(5400, 1.58f, 1.20f);
+        flight.advance(300f, Y, RADIUS, 0L, 1920f, 0.6f);
+        flight.launch(500f, Y, RADIUS, 100L);
+        flight.advance(500f, Y, 0f, 200L, 1920f, 0.6f);
+        assertTrue(Float.isFinite(flight.transfer()));
+        assertTrue(Float.isFinite(flight.x()));
+        assertTrue(Float.isFinite(flight.y()));
+
+        MidnightGarlandRenderer garland = new MidnightGarlandRenderer();
+        garland.updatePose(200f, Y, RADIUS, 0L, true);
+        garland.hopTo(400f, Y, 0f, 50L);
+        assertTrue("Zero-radius garland hop must be ignored", garland.isIdle(50L));
+
+        FestiveFocusRenderer festive = new FestiveFocusRenderer();
+        festive.hopTo(FestiveFocusRenderer.PAVUK, 400f, Y, 0f, 50L);
+        assertTrue("Zero-radius festive hop must be ignored", festive.isIdle(FestiveFocusRenderer.PAVUK, 50L));
+    }
 }

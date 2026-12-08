@@ -59,6 +59,17 @@ public final class ThemeInstaller {
 
     public static ThemeDescriptor installFromZipFile(Context context, File zipFile, String expectedSha256,
                                                      Installation installation) throws IOException, JSONException {
+        return installFromZipFile(context, zipFile, expectedSha256, null, installation);
+    }
+
+    public static ThemeDescriptor installCatalogPack(Context context, File zipFile, ThemeCatalogEntry entry,
+                                                     Installation installation) throws IOException, JSONException {
+        return installFromZipFile(context, zipFile, entry.sha256, entry, installation);
+    }
+
+    private static ThemeDescriptor installFromZipFile(Context context, File zipFile, String expectedSha256,
+                                                      ThemeCatalogEntry entry, Installation installation)
+            throws IOException, JSONException {
         installation.checkCancelled();
         if (zipFile == null || !zipFile.isFile()) {
             throw new IOException("Файл паку теми не знайдено.");
@@ -91,6 +102,10 @@ public final class ThemeInstaller {
             ThemeDescriptor descriptor;
             try (InputStream is = new FileInputStream(manifestFile)) {
                 descriptor = ThemeParser.parse(is);
+            }
+            if (entry != null && (!entry.id.equals(descriptor.id) || entry.version != descriptor.version
+                    || entry.minCoreVersion != descriptor.minCoreVersion)) {
+                throw new IOException("Пак теми не відповідає запису в Магазині тем.");
             }
             if (ThemeManager.BUILTIN_THEME_ID.equals(descriptor.id)) {
                 throw new IOException("Заборонено перезаписувати вбудовану тему.");
@@ -128,6 +143,7 @@ public final class ThemeInstaller {
                     if (hadExisting) backupDir.renameTo(finalDir);
                     throw new IOException("Не вдалося завершити встановлення теми.");
                 }
+                ThemeManager.onPackInstalled(descriptor.id);
                 deleteRecursively(backupDir);
             }
             committed = true;

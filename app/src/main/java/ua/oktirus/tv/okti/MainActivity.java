@@ -939,7 +939,15 @@ public class MainActivity extends Activity {
         return panelContainer != null && panelContainer.getVisibility() == View.VISIBLE;
     }
 
+    private boolean isPanelOpen(View panel) {
+        return panel != null && isAnyPanelVisible()
+                && panelContainer.getChildCount() > 0 && panelContainer.getChildAt(0) == panel;
+    }
+
     private void showPanel(View panel) {
+        if (panel != themeStorePanel && isPanelOpen(themeStorePanel)) {
+            themeStorePanel.cancelActiveOperation();
+        }
         if (panel != effectsPanel) settingsEffectsOpener = null;
         if (!isAnyPanelVisible()) {
             homePanelOpener = homeShell.findFocus();
@@ -954,13 +962,16 @@ public class MainActivity extends Activity {
     }
 
     private void closeAllPanels() {
+        closeAllPanels(true);
+    }
+
+    private void closeAllPanels(boolean offerUpdate) {
         libraryContextPackage = null;
         boolean wasEffectsOpen = isEffectsPanelOpen();
         View opener = wasEffectsOpen ? homePanelOpener : null;
         homePanelOpener = null;
         settingsEffectsOpener = null;
-        boolean wasStoreOpen = isAnyPanelVisible() && themeStorePanel != null
-                && panelContainer.getChildCount() > 0 && panelContainer.getChildAt(0) == themeStorePanel;
+        boolean wasStoreOpen = isPanelOpen(themeStorePanel);
         if (wasStoreOpen) {
             themeStorePanel.cancelActiveOperation();
         }
@@ -987,7 +998,7 @@ public class MainActivity extends Activity {
             }
             restoreHomeFocus();
         });
-        if (updateController != null) updateController.onHomeAvailable();
+        if (offerUpdate && updateController != null) updateController.onHomeAvailable();
     }
 
     private void openRunnerGame() {
@@ -1015,13 +1026,22 @@ public class MainActivity extends Activity {
                 @Override public void onImportZipRequested() { launchZipImportPicker(); }
                 @Override public void onCoreUpdateRequested() { updateController.checkManually(); }
                 @Override public void onToastMessage(String message) { toastOverlay.show(message); }
-                @Override public void onCloseRequested() { closeAllPanels(); }
+                @Override public void onCloseRequested() { dismissThemeStorePanel(); }
             });
         } else {
             themeStorePanel.rebuild();
         }
         showPanel(themeStorePanel);
         themeStorePanel.focusInitial();
+    }
+
+    private void dismissThemeStorePanel() {
+        if (settingsPanel == null) {
+            closeAllPanels();
+            return;
+        }
+        showPanel(settingsPanel);
+        settingsPanel.focusThemeStoreRow();
     }
 
     private void launchZipImportPicker() {
@@ -1064,6 +1084,10 @@ public class MainActivity extends Activity {
                 ThemeDescriptor installed = ThemeInstaller.installFromZipFile(this, tmp, null);
                 mainHandler.post(() -> {
                     if (isFinishing() || isDestroyed()) return;
+                    if (installed.id.equals(ActiveTheme.current().descriptor().id)) {
+                        switchThemeAndRecreate(installed.id);
+                        return;
+                    }
                     if (themeStorePanel != null) themeStorePanel.onInstalledPackChanged(installed.id);
                     toastOverlay.show("Імпортовано тему «" + installed.name + "»");
                 });
@@ -1109,7 +1133,7 @@ public class MainActivity extends Activity {
                     homePanelOpener = null;
                     lastFocusedPackageId = null;
                     coldHomePendingFocus = true;
-                    closeAllPanels();
+                    closeAllPanels(false);
                     restoreHomeFocus();
                     focusOverlay.triggerBurst();
                     audioController.playTechniqueSelectionSound(technique.getId());
@@ -1193,7 +1217,7 @@ public class MainActivity extends Activity {
     }
 
     private void openAppContextMenu(AppItem app) {
-        boolean fromLibrary = isAnyPanelVisible() && panelContainer.getChildAt(0) == libraryPanel;
+        boolean fromLibrary = isPanelOpen(libraryPanel);
         libraryContextPackage = isNarutoTheme() && fromLibrary ? app.getPackageName() : null;
         if (contextMenuPanel == null) {
             contextMenuPanel = new AppContextMenuPanel(this);
@@ -1372,6 +1396,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (ThemeManager.isActivePackChanged()) {
+            switchThemeAndRecreate(prefs.getActiveThemeId());
+            return;
+        }
         if (homeSetup != null) homeSetup.onResume();
         if (updateController != null) {
             updateController.onResume();
@@ -1479,12 +1507,15 @@ public class MainActivity extends Activity {
                 dismissEffectsPanel();
                 return;
             }
-            if (panelContainer.getChildAt(0) == contextMenuPanel) {
+            if (isPanelOpen(contextMenuPanel)) {
                 closeAppContextMenu();
                 return;
             }
-            if (panelContainer.getChildCount() > 0 && panelContainer.getChildAt(0) == settingsPanel
-                    && settingsPanel.goBackToMainMenu()) {
+            if (isPanelOpen(themeStorePanel)) {
+                dismissThemeStorePanel();
+                return;
+            }
+            if (isPanelOpen(settingsPanel) && settingsPanel.goBackToMainMenu()) {
                 return;
             }
             closeAllPanels();
@@ -1507,7 +1538,7 @@ public class MainActivity extends Activity {
             resetIdleTimer();
             if (keyCode == KeyEvent.KEYCODE_MENU) {
                 if (event.getRepeatCount() != 0) return true;
-                if (isNarutoTheme() && isAnyPanelVisible() && panelContainer.getChildAt(0) == contextMenuPanel) {
+                if (isNarutoTheme() && isPanelOpen(contextMenuPanel)) {
                     closeAppContextMenu();
                     return true;
                 }
@@ -1515,12 +1546,10 @@ public class MainActivity extends Activity {
                     exitAmbientMode();
                     return true;
                 }
-                if (runnerView != null && isAnyPanelVisible()
-                        && panelContainer.getChildCount() > 0 && panelContainer.getChildAt(0) == runnerView) {
+                if (isPanelOpen(runnerView)) {
                     return super.dispatchKeyEvent(event);
                 }
-                if (isAnyPanelVisible() && panelContainer.getChildCount() > 0
-                        && panelContainer.getChildAt(0) == settingsPanel) {
+                if (isPanelOpen(settingsPanel)) {
                     closeAllPanels();
                 } else {
                     audioController.playUiSound();

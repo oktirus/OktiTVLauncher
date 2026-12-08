@@ -15,7 +15,7 @@ import java.util.Locale;
 public final class ThemeCatalogEntry {
     public static final String REPOSITORY = "oktirus/OktiTVThemes";
     public static final long MAX_ZIP_BYTES = 80L * 1024 * 1024;
-    public static final int CURRENT_CORE_VERSION = 5;
+    public static final int CURRENT_CORE_VERSION = 6;
 
     public final String id;
     public final String name;

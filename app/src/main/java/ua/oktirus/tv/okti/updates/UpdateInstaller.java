@@ -12,11 +12,32 @@ import java.io.*;
 import java.security.MessageDigest;
 import java.util.HashSet;
 import java.util.Set;
-import java.util.function.BooleanSupplier;
 
 /** Uses Android's installer; never clears data or changes the user's HOME. */
 public final class UpdateInstaller {
     private UpdateInstaller() {}
+
+    static final class Installation {
+        private volatile boolean cancelled;
+        private boolean committing;
+
+        synchronized boolean cancel() {
+            if (committing) return false;
+            cancelled = true;
+            return true;
+        }
+
+        void checkCancelled() throws IOException {
+            if (cancelled || Thread.currentThread().isInterrupted()) {
+                throw new IOException("Операцію скасовано.");
+            }
+        }
+
+        synchronized void beginCommit() throws IOException {
+            checkCancelled();
+            committing = true;
+        }
+    }
 
     public static long versionCode(PackageInfo info) {
         return Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
@@ -53,7 +74,8 @@ public final class UpdateInstaller {
         return result;
     }
 
-    public static void install(Context context, File apk, ReleaseUpdate update, BooleanSupplier cancelled) throws IOException {
+    static void install(Context context, File apk, ReleaseUpdate update, Installation installation) throws IOException {
+        installation.checkCancelled();
         verifyPackage(context, apk, update);
         PackageInstaller installer = context.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
@@ -69,7 +91,7 @@ public final class UpdateInstaller {
                 byte[] buffer = new byte[32768];
                 int count;
                 while ((count = input.read(buffer)) != -1) {
-                    if (cancelled.getAsBoolean()) throw new IOException("Операцію скасовано.");
+                    installation.checkCancelled();
                     bytes += count;
                     if (bytes > update.bytes) throw new IOException("Розмір APK змінився.");
                     digest.update(buffer, 0, count);
@@ -78,12 +100,12 @@ public final class UpdateInstaller {
                 session.fsync(output);
             }
             GitHubReleaseClient.verifyDownload(update, bytes, digest.digest());
-            if (cancelled.getAsBoolean()) throw new IOException("Операцію скасовано.");
             Intent result = new Intent(context, InstallResultReceiver.class)
                     .setAction(context.getPackageName() + ".INSTALL_RESULT");
             int flags = PendingIntent.FLAG_UPDATE_CURRENT;
             if (Build.VERSION.SDK_INT >= 31) flags |= PendingIntent.FLAG_MUTABLE;
             PendingIntent callback = PendingIntent.getBroadcast(context, sessionId, result, flags);
+            installation.beginCommit();
             session.commit(callback.getIntentSender());
             committed = true;
         } finally {

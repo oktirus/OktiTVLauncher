@@ -22,6 +22,7 @@ import java.util.List;
 public final class ThemeManager {
     public static final String BUILTIN_THEME_ID = "builtin";
     private static final String TAG = "OktiThemeManager";
+    private static boolean activePackChanged;
 
     private ThemeManager() {}
 
@@ -54,9 +55,20 @@ public final class ThemeManager {
 
     public static synchronized ActiveTheme ensureInitialized(Context context) {
         ActiveTheme existing = ActiveTheme.currentOrNull();
-        if (existing != null) return existing;
+        if (existing != null && !activePackChanged) return existing;
         PreferencesManager prefs = new PreferencesManager(context.getApplicationContext());
         return loadAndActivate(context, prefs.getActiveThemeId());
+    }
+
+    public static synchronized void onPackInstalled(String themeId) {
+        ActiveTheme active = ActiveTheme.currentOrNull();
+        if (active != null && themeId.equals(active.descriptor().id)) {
+            activePackChanged = true;
+        }
+    }
+
+    public static synchronized boolean isActivePackChanged() {
+        return activePackChanged;
     }
 
     public static synchronized ActiveTheme loadAndActivate(Context context, String requestedThemeId) {
@@ -74,6 +86,7 @@ public final class ThemeManager {
         }
 
         ActiveTheme.setCurrent(loaded);
+        activePackChanged = false;
         new PreferencesManager(appCtx).setActiveThemeId(targetId);
         return loaded;
     }

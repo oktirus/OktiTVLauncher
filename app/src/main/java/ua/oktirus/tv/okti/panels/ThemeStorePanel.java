@@ -209,11 +209,13 @@ public class ThemeStorePanel extends FrameLayout {
                 mainHandler.post(() -> {
                     if (disposed || gen != scanGen) return;
                     View prevFocus = findFocus();
+                    boolean cancelWasFocused = prevFocus != null && prevFocus == activeCancelChip;
                     boolean shouldRefocus = prevFocus == null || isDescendantOf(prevFocus, listHost);
                     cachedInstalled.clear();
                     cachedInstalled.addAll(scanned);
                     renderRows(cachedInstalled);
-                    if (shouldRefocus) focusInitial();
+                    if (cancelWasFocused && activeCancelChip != null) activeCancelChip.requestFocus();
+                    else if (shouldRefocus) focusInitial();
                 });
             });
         } catch (java.util.concurrent.RejectedExecutionException ignored) {}
@@ -472,6 +474,7 @@ public class ThemeStorePanel extends FrameLayout {
             if (listener != null) listener.onToastMessage(getContext().getString(R.string.theme_requires_newer_core));
             return;
         }
+        cancelActiveOperation();
         busyThemeId = entry.id;
         busyPercent = 0;
         showStatus("Завантаження «" + entry.name + "»: 0%");
@@ -497,11 +500,13 @@ public class ThemeStorePanel extends FrameLayout {
                 mainHandler.post(() -> {
                     if (isCurrentOperation(client)) showStatus("Перевірка та розпакування «" + entry.name + "»…");
                 });
-                ThemeDescriptor installed = ThemeInstaller.installFromZipFile(getContext(), zip, entry.sha256, installation);
+                ThemeDescriptor installed = ThemeInstaller.installCatalogPack(getContext(), zip, entry, installation);
                 mainHandler.post(() -> {
                     if (disposed) return;
+                    boolean active = installed.id.equals(ActiveTheme.current().descriptor().id);
                     if (!isCurrentOperation(client)) {
                         onInstalledPackChanged(installed.id);
+                        if (active && listener != null) listener.onThemeActivated(installed.id);
                         return;
                     }
                     busyThemeId = null;
@@ -510,7 +515,6 @@ public class ThemeStorePanel extends FrameLayout {
                     hideStatus();
                     onInstalledPackChanged(installed.id);
                     if (listener != null) {
-                        boolean active = installed.id.equals(ActiveTheme.current().descriptor().id);
                         if (active) listener.onThemeActivated(installed.id);
                         else listener.onToastMessage("Тему «" + installed.name + "» встановлено.");
                     }

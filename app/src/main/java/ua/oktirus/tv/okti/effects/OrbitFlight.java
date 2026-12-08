@@ -92,7 +92,7 @@ final class OrbitFlight {
                     - 8f * lift * arch * (1f - 2f * t) / duration;
             radiusVelocity = (targetRadius - fromRadius) * easedVelocity + fromVr * tangentVelocity;
             // Velocity is in pixels/ms; ramp the trail with speed above idle orbital motion.
-            transfer = Math.min(1f, 210f * (float) Math.hypot(centerVx, centerVy) / radius);
+            transfer = Math.min(1f, 210f * (float) Math.hypot(centerVx, centerVy) / Math.max(1f, radius));
         }
 
         double phase = TWO_PI * ((now - epoch) % periodMs) / periodMs;

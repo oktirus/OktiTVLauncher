@@ -11,6 +11,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.Settings;
+import android.view.KeyEvent;
 import android.widget.Toast;
 import java.io.File;
 import java.util.Locale;
@@ -35,6 +36,7 @@ public final class UpdateController {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final android.content.SharedPreferences state;
     private GitHubReleaseClient request;
+    private UpdateInstaller.Installation installation;
     private AlertDialog dialog;
     private ReleaseUpdate readyUpdate;
     private ReleaseUpdate pendingUpdate;
@@ -134,8 +136,7 @@ public final class UpdateController {
                     lastFailureElapsed = -1L;
                     pendingUpdate = update.versionCode > current ? update : null;
                     if (readyUpdate != null && (pendingUpdate == null || pendingUpdate.versionCode != readyUpdate.versionCode)) {
-                        readyUpdate = null;
-                        readyApk = null;
+                        discardReadyApk();
                     }
                     android.content.SharedPreferences.Editor preferences =
                             state.edit().putLong(LAST_CHECK, System.currentTimeMillis());
@@ -184,20 +185,27 @@ public final class UpdateController {
         GitHubReleaseClient client = request;
         showProgress("Завантаження оновлення…");
         worker.execute(() -> {
+            File apk = null;
             try {
-                File apk = client.download(update, new File(activity.getCacheDir(), "updates"), percent -> main.post(() -> {
+                apk = client.download(update, new File(activity.getCacheDir(), "updates"), percent -> main.post(() -> {
                     if (active(token) && dialog != null) dialog.setMessage("Завантаження оновлення: " + percent + "%");
                 }));
                 UpdateInstaller.verifyPackage(activity, apk, update);
-                main.post(() -> {
-                    if (!active(token)) return;
+                File verifiedApk = apk;
+                if (main.post(() -> {
+                    if (!active(token)) {
+                        verifiedApk.delete();
+                        return;
+                    }
                     busy = false;
+                    discardReadyApk();
                     readyUpdate = update;
-                    readyApk = apk;
+                    readyApk = verifiedApk;
                     dismissDialog();
                     showReady();
-                });
+                })) apk = null;
             } catch (Exception error) { reportError(token, error, false); }
+            finally { if (apk != null) apk.delete(); }
         });
     }
 
@@ -236,23 +244,34 @@ public final class UpdateController {
     private void install() {
         if (closed || readyUpdate == null || readyApk == null || !readyApk.isFile()) return;
         long token = beginRequest();
-        GitHubReleaseClient client = request;
+        UpdateInstaller.Installation operation = new UpdateInstaller.Installation();
+        installation = operation;
         ReleaseUpdate update = readyUpdate;
         File apk = readyApk;
         showProgress("Передавання оновлення Android…");
         worker.execute(() -> {
             try {
-                UpdateInstaller.install(activity, apk, update, client::isCancelled);
-                main.post(() -> { if (active(token)) { busy = false; dismissDialog(); } });
+                UpdateInstaller.install(activity, apk, update, operation);
+                main.post(() -> {
+                    if (!active(token)) return;
+                    installation = null;
+                    busy = false;
+                    dismissDialog();
+                });
             } catch (Exception error) { reportError(token, error, false); }
         });
     }
 
     private void showProgress(String text) {
         dialog = new AlertDialog.Builder(activity).setTitle("Оновлення Okti TV").setMessage(text)
-                .setNegativeButton("Скасувати", (d, w) -> cancel()).create();
-        dialog.setOnCancelListener(d -> cancel());
+                .setNegativeButton("Скасувати", null).setCancelable(false).create();
+        dialog.setOnKeyListener((d, keyCode, event) -> {
+            if (keyCode != KeyEvent.KEYCODE_BACK) return false;
+            if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) cancel();
+            return true;
+        });
         dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(view -> cancel());
     }
 
     private void reportError(long token, Exception error, boolean silent) {
@@ -264,8 +283,8 @@ public final class UpdateController {
             if (silent) {
                 lastFailureElapsed = SystemClock.elapsedRealtime();
             } else {
-                readyUpdate = null;
-                readyApk = null;
+                installation = null;
+                discardReadyApk();
             }
             String detail = error.getMessage();
             if (!silent) message("Оновлення не виконано", error instanceof java.io.IOException
@@ -283,11 +302,26 @@ public final class UpdateController {
 
     private void dismissDialog() { if (dialog != null) { dialog.dismiss(); dialog = null; } }
 
+    private void discardReadyApk() {
+        if (readyApk != null) readyApk.delete();
+        readyApk = null;
+        readyUpdate = null;
+    }
+
     public void cancel() {
+        if (installation != null && !installation.cancel() && !closed) {
+            if (dialog != null) {
+                dialog.setMessage("Android приймає оновлення…");
+                dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(false);
+            }
+            return;
+        }
         main.removeCallbacks(offerPending);
         generation++;
         busy = false;
         silentCheck = false;
+        waitingForPermission = false;
+        installation = null;
         if (request != null) request.cancel();
         dismissDialog();
     }
@@ -295,7 +329,7 @@ public final class UpdateController {
     public void close() {
         closed = true;
         cancel();
-        main.removeCallbacksAndMessages(null);
+        discardReadyApk();
         worker.shutdownNow();
     }
 }

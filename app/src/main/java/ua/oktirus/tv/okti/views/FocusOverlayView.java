@@ -41,6 +41,8 @@ public class FocusOverlayView extends View {
     private float lastUnderlayCy = -1f;
     private float lastUnderlayR = -1f;
     private boolean lastUnderlayVisible = false;
+    private boolean lastUnderlayAnimated = false;
+    private boolean lastUnderlayMotion = true;
     private String lastUnderlayEffectId = null;
     private View targetView = null;
     private ViewGroup targetGroup;
@@ -117,9 +119,11 @@ public class FocusOverlayView extends View {
         if (underlayView == null) return;
         boolean vis = !disposed && driver != null && driver.isElevatedAboveDock(effectId)
                 && currentAlpha > 0.02f && currentCx > 0f && currentCy > 0f && currentR > 0f;
+        long now = startTimeMs > 0L ? (SystemClock.uptimeMillis() - startTimeMs) : 0L;
         boolean animated = vis && motionEnabled && driver.hasAnimatedUnderlay(effectId)
-                && !driver.isEffectIdle(effectId, SystemClock.uptimeMillis() - startTimeMs);
-        if (!animated && vis == lastUnderlayVisible
+                && !driver.isEffectIdle(effectId, now);
+        if (!animated && !lastUnderlayAnimated && vis == lastUnderlayVisible
+                && motionEnabled == lastUnderlayMotion
                 && (!vis || (Math.abs(currentCx - lastUnderlayCx) < 0.25f
                 && Math.abs(currentCy - lastUnderlayCy) < 0.25f
                 && Math.abs(currentR - lastUnderlayR) < 0.25f
@@ -127,6 +131,8 @@ public class FocusOverlayView extends View {
             return;
         }
         lastUnderlayVisible = vis;
+        lastUnderlayAnimated = animated;
+        lastUnderlayMotion = motionEnabled;
         lastUnderlayCx = currentCx;
         lastUnderlayCy = currentCy;
         lastUnderlayR = currentR;
@@ -185,6 +191,7 @@ public class FocusOverlayView extends View {
             resetMascotTracking();
         }
         syncLoop();
+        invalidateUnderlay();
         invalidate();
     }
 
@@ -270,6 +277,7 @@ public class FocusOverlayView extends View {
         currentR = targetR;
         currentAlpha = 1.0f;
         syncLoop();
+        invalidateUnderlay();
         invalidate();
     }
 
