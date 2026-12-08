@@ -1,0 +1,8 @@
+{
+  "enabled": {
+    "naruto": true,
+    "ghibli": false,
+    "hogwarts": false,
+    "midnight": true
+  }
+}

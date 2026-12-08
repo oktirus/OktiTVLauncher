@@ -1032,6 +1032,7 @@ public class MainActivity extends Activity {
             themeStorePanel.rebuild();
         }
         showPanel(themeStorePanel);
+        themeStorePanel.refreshCatalogSilentlyIfEmpty();
         themeStorePanel.focusInitial();
     }
 

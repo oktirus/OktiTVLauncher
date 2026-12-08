@@ -14,7 +14,9 @@ import ua.oktirus.tv.okti.theme.ThemeManager;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Global + per-theme SharedPreferences manager for Okti TV.
@@ -36,6 +38,7 @@ public class PreferencesManager {
     public static final String KEY_IDLE = "idle";
     public static final String KEY_PINS = "pins";
     public static final String KEY_STORE_HINT_SEEN = "store_hint_seen";
+    public static final String KEY_DISABLED_THEMES = "store_disabled_themes";
 
     private final SharedPreferences prefs;
 
@@ -64,6 +67,33 @@ public class PreferencesManager {
 
     public void setStoreHintSeen(boolean seen) {
         prefs.edit().putBoolean(KEY_STORE_HINT_SEEN, seen).apply();
+    }
+
+    public Set<String> getDisabledThemeIds() {
+        Set<String> stored = prefs.getStringSet(KEY_DISABLED_THEMES, null);
+        if (stored == null || stored.isEmpty()) return Collections.emptySet();
+        Set<String> copy = new LinkedHashSet<>();
+        for (String id : stored) {
+            if (id != null && !id.isEmpty() && !ThemeManager.BUILTIN_THEME_ID.equals(id)) {
+                copy.add(id);
+            }
+        }
+        return copy;
+    }
+
+    public void setDisabledThemeIds(Set<String> disabledIds) {
+        if (disabledIds == null || disabledIds.isEmpty()) {
+            prefs.edit().remove(KEY_DISABLED_THEMES).apply();
+            return;
+        }
+        Set<String> clean = new LinkedHashSet<>();
+        for (String id : disabledIds) {
+            if (id != null && !id.isEmpty() && !ThemeManager.BUILTIN_THEME_ID.equals(id)) {
+                clean.add(id);
+            }
+        }
+        if (clean.isEmpty()) prefs.edit().remove(KEY_DISABLED_THEMES).apply();
+        else prefs.edit().putStringSet(KEY_DISABLED_THEMES, clean).apply();
     }
 
     private String themeKey(String suffix) {

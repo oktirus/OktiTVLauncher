@@ -15,7 +15,7 @@ import java.util.Locale;
 public final class ThemeCatalogEntry {
     public static final String REPOSITORY = "oktirus/OktiTVThemes";
     public static final long MAX_ZIP_BYTES = 80L * 1024 * 1024;
-    public static final int CURRENT_CORE_VERSION = 6;
+    public static final int CURRENT_CORE_VERSION = 7;
 
     public final String id;
     public final String name;
@@ -26,9 +26,15 @@ public final class ThemeCatalogEntry {
     public final String sha256;
     public final String zipUrl;
     public final String previewUrl;
+    public final boolean enabled;
 
     public ThemeCatalogEntry(String id, String name, String subtitle, int version, int minCoreVersion,
                              long bytes, String sha256, String zipUrl, String previewUrl) {
+        this(id, name, subtitle, version, minCoreVersion, bytes, sha256, zipUrl, previewUrl, true);
+    }
+
+    public ThemeCatalogEntry(String id, String name, String subtitle, int version, int minCoreVersion,
+                             long bytes, String sha256, String zipUrl, String previewUrl, boolean enabled) {
         this.id = id;
         this.name = name;
         this.subtitle = subtitle;
@@ -38,6 +44,7 @@ public final class ThemeCatalogEntry {
         this.sha256 = sha256;
         this.zipUrl = zipUrl;
         this.previewUrl = previewUrl;
+        this.enabled = enabled;
     }
 
     public static List<ThemeCatalogEntry> parseCatalog(JSONObject root) throws IOException, JSONException {
@@ -61,6 +68,7 @@ public final class ThemeCatalogEntry {
             }
             validateGitHubUrl(zipUrl);
             if (!previewUrl.isEmpty()) validateGitHubUrl(previewUrl);
+            boolean enabled = o.optBoolean("enabled", true);
             out.add(new ThemeCatalogEntry(
                     id,
                     o.optString("name", id),
@@ -70,7 +78,8 @@ public final class ThemeCatalogEntry {
                     bytes,
                     hash,
                     zipUrl,
-                    previewUrl
+                    previewUrl,
+                    enabled
             ));
         }
         return out;

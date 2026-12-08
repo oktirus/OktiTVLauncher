@@ -18,6 +18,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import ua.oktirus.tv.okti.R;
+import ua.oktirus.tv.okti.prefs.PreferencesManager;
 import ua.oktirus.tv.okti.store.ThemeCatalogEntry;
 import ua.oktirus.tv.okti.store.ThemeInstaller;
 import ua.oktirus.tv.okti.store.ThemeStoreClient;
@@ -30,9 +31,11 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Supplier;
@@ -62,8 +65,10 @@ public class ThemeStorePanel extends FrameLayout {
     private final ExecutorService networkExecutor = Executors.newSingleThreadExecutor();
     private final ExecutorService diskExecutor = Executors.newSingleThreadExecutor();
     private final Supplier<ThemeStoreClient> clients;
+    private final PreferencesManager prefs;
     private final Map<String, Bitmap> previewCache = new HashMap<>();
     private final List<ThemeManager.InstalledThemeSummary> cachedInstalled = new ArrayList<>();
+    private final Set<String> disabledThemeIds = new LinkedHashSet<>();
     private volatile long scanGen;
 
     private OnThemeStoreListener listener;
@@ -82,6 +87,8 @@ public class ThemeStorePanel extends FrameLayout {
     ThemeStorePanel(Context context, Supplier<ThemeStoreClient> clients) {
         super(context);
         this.clients = clients;
+        this.prefs = new PreferencesManager(context);
+        this.disabledThemeIds.addAll(prefs.getDisabledThemeIds());
         ActiveTheme theme = ActiveTheme.current();
         ThemePalette pal = theme.palette();
 
@@ -166,16 +173,36 @@ public class ThemeStorePanel extends FrameLayout {
     }
 
     public void setCatalogForTesting(List<ThemeCatalogEntry> entries) {
-        this.remoteCatalog = entries != null ? new ArrayList<>(entries) : new ArrayList<>();
+        cancelActiveOperation();
+        applyCatalog(entries);
         cachedInstalled.clear();
         cachedInstalled.addAll(ThemeManager.listInstalledThemes(getContext()));
         renderRows(cachedInstalled);
     }
 
+    private void applyCatalog(List<ThemeCatalogEntry> entries) {
+        this.remoteCatalog = entries != null ? new ArrayList<>(entries) : new ArrayList<>();
+        disabledThemeIds.clear();
+        for (ThemeCatalogEntry entry : remoteCatalog) {
+            if (!entry.enabled && !ThemeManager.BUILTIN_THEME_ID.equals(entry.id)) {
+                disabledThemeIds.add(entry.id);
+            }
+        }
+        prefs.setDisabledThemeIds(disabledThemeIds);
+    }
+
     public void refreshCatalog() {
+        refreshCatalog(false);
+    }
+
+    public void refreshCatalogSilentlyIfEmpty() {
+        if (remoteCatalog.isEmpty()) refreshCatalog(true);
+    }
+
+    private void refreshCatalog(boolean silent) {
         if (disposed || busyThemeId != null) return;
         cancelActiveOperation();
-        showStatus("Завантаження каталогу тем з GitHub…");
+        if (!silent) showStatus("Завантаження каталогу тем з GitHub…");
         ThemeStoreClient client = clients.get();
         activeClient = client;
         networkExecutor.execute(() -> {
@@ -184,7 +211,7 @@ public class ThemeStorePanel extends FrameLayout {
                 mainHandler.post(() -> {
                     if (!isCurrentOperation(client)) return;
                     activeClient = null;
-                    remoteCatalog = entries;
+                    applyCatalog(entries);
                     hideStatus();
                     rebuild();
                 });
@@ -192,8 +219,10 @@ public class ThemeStorePanel extends FrameLayout {
                 mainHandler.post(() -> {
                     if (!isCurrentOperation(client)) return;
                     activeClient = null;
-                    String msg = e.getMessage() != null ? e.getMessage() : "Не вдалося завантажити каталог.";
-                    showStatus(msg + " Доступні локально встановлені теми та «Імпорт .zip».");
+                    if (!silent) {
+                        String msg = e.getMessage() != null ? e.getMessage() : "Не вдалося завантажити каталог.";
+                        showStatus(msg + " Доступні локально встановлені теми та «Імпорт .zip».");
+                    }
                 });
             }
         });
@@ -233,32 +262,36 @@ public class ThemeStorePanel extends FrameLayout {
         String activeId = ActiveTheme.current().descriptor().id;
 
         Map<String, ThemeManager.InstalledThemeSummary> installedMap = new LinkedHashMap<>();
-        long totalExternalBytes = 0L;
         for (ThemeManager.InstalledThemeSummary s : installed) {
             installedMap.put(s.id, s);
-            totalExternalBytes += s.sizeBytes;
         }
         Map<String, ThemeCatalogEntry> remoteMap = new LinkedHashMap<>();
         for (ThemeCatalogEntry e : remoteCatalog) {
             remoteMap.put(e.id, e);
         }
 
-        summaryText.setText(String.format(Locale.ROOT,
-                "Встановлено тем: %d  •  Зайнято на TV: %.1f МБ",
-                installed.size(), totalExternalBytes / (1024.0 * 1024.0)));
-
-        // 1. All installed themes first
+        // 1. All visible installed themes first (remotely disabled inactive themes are hidden)
+        int visibleInstalledCount = 0;
+        long visibleExternalBytes = 0L;
         for (ThemeManager.InstalledThemeSummary s : installed) {
             ThemeCatalogEntry remote = remoteMap.get(s.id);
             boolean isActive = s.id.equals(activeId);
-            boolean hasUpdate = remote != null && remote.version > s.version;
+            boolean disabled = !s.builtin && disabledThemeIds.contains(s.id);
+            if (disabled && !isActive) continue;
+            visibleInstalledCount++;
+            visibleExternalBytes += s.sizeBytes;
+            boolean hasUpdate = !disabled && remote != null && remote.enabled && remote.version > s.version;
             listHost.addView(buildThemeRow(s.id, s.name, s.subtitle, s.version,
                     s.builtin ? 0L : s.sizeBytes, true, s.builtin, isActive, hasUpdate, remote));
         }
 
-        // 2. Available remote themes not yet installed
+        summaryText.setText(String.format(Locale.ROOT,
+                "Встановлено тем: %d  •  Зайнято на TV: %.1f МБ",
+                visibleInstalledCount, visibleExternalBytes / (1024.0 * 1024.0)));
+
+        // 2. Available enabled remote themes not yet installed
         for (ThemeCatalogEntry remote : remoteCatalog) {
-            if (installedMap.containsKey(remote.id)) continue;
+            if (!remote.enabled || installedMap.containsKey(remote.id)) continue;
             listHost.addView(buildThemeRow(remote.id, remote.name, remote.subtitle, remote.version,
                     remote.bytes, false, false, false, false, remote));
         }
@@ -469,7 +502,7 @@ public class ThemeStorePanel extends FrameLayout {
     }
 
     private void downloadAndInstall(ThemeCatalogEntry entry) {
-        if (disposed || busyThemeId != null) return;
+        if (disposed || busyThemeId != null || !entry.enabled) return;
         if (!supportsCore(entry)) {
             if (listener != null) listener.onToastMessage(getContext().getString(R.string.theme_requires_newer_core));
             return;

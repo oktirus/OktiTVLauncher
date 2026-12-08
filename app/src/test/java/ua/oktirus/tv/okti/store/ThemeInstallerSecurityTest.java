@@ -165,23 +165,53 @@ public class ThemeInstallerSecurityTest {
     }
 
     @Test
-    public void themeStoreFetchCatalogUsesDirectReleaseDownloadWithoutApiHost() throws Exception {
-        String catalogJson = "{\"schemaVersion\":1,\"themes\":[{"
-                + "\"id\":\"midnight\",\"name\":\"Українське Різдво\",\"subtitle\":\"Тест\","
-                + "\"version\":13,\"minCoreVersion\":5,\"bytes\":1024,"
+    public void themeStoreFetchCatalogUsesDirectRawOrReleaseDownloadWithoutApiHost() throws Exception {
+        String catalogJson = "{\"schemaVersion\":1,\"themes\":["
+                + "{\"id\":\"midnight\",\"name\":\"Українське Різдво\",\"subtitle\":\"Тест\","
+                + "\"version\":13,\"minCoreVersion\":5,\"enabled\":true,\"bytes\":1024,"
                 + "\"sha256\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\","
-                + "\"zipUrl\":\"https://github.com/oktirus/OktiTVThemes/releases/download/v2/theme-midnight-v13.zip\""
-                + "}]}";
-        java.util.List<String> visited = new java.util.ArrayList<>();
-        ThemeStoreClient client = new ThemeStoreClient(url -> {
+                + "\"zipUrl\":\"https://github.com/oktirus/OktiTVThemes/releases/download/v2/theme-midnight-v13.zip\"},"
+                + "{\"id\":\"ghibli\",\"name\":\"Долина Ghibli\",\"subtitle\":\"Тест\","
+                + "\"version\":1,\"minCoreVersion\":1,\"enabled\":false,\"bytes\":1024,"
+                + "\"sha256\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\","
+                + "\"zipUrl\":\"https://github.com/oktirus/OktiTVThemes/releases/download/v1/theme-ghibli-v1.zip\"}"
+                + "]}";
+        // 1. Direct raw.githubusercontent.com main/themes-index.json (HTTP 200 in 1 hop)
+        java.util.List<String> rawVisited = new java.util.ArrayList<>();
+        ThemeStoreClient rawClient = new ThemeStoreClient(url -> {
+            rawVisited.add(url.toString());
+            assertNotEquals("Theme Store must not hit rate-limited api.github.com", "api.github.com", url.getHost());
+            return new java.net.HttpURLConnection(url) {
+                @Override public void disconnect() {}
+                @Override public boolean usingProxy() { return false; }
+                @Override public void connect() {}
+                @Override public int getResponseCode() { return 200; }
+                @Override public java.io.InputStream getInputStream() {
+                    return new java.io.ByteArrayInputStream(catalogJson.getBytes(StandardCharsets.UTF_8));
+                }
+            };
+        });
+        java.util.List<ThemeCatalogEntry> rawEntries = rawClient.fetchCatalog();
+        assertEquals(2, rawEntries.size());
+        assertEquals("midnight", rawEntries.get(0).id);
+        assertTrue(rawEntries.get(0).enabled);
+        assertEquals("ghibli", rawEntries.get(1).id);
+        assertFalse(rawEntries.get(1).enabled);
+        assertEquals(1, rawVisited.size());
+        assertEquals(ThemeStoreClient.CATALOG_URL, rawVisited.get(0));
+
+        // 2. When raw URL returns 404, falls back cleanly to releases/latest/download/themes-index.json
+        java.util.List<String> fallbackVisited = new java.util.ArrayList<>();
+        ThemeStoreClient fallbackClient = new ThemeStoreClient(url -> {
             String raw = url.toString();
-            visited.add(raw);
+            fallbackVisited.add(raw);
             assertNotEquals("Theme Store must not hit rate-limited api.github.com", "api.github.com", url.getHost());
             return new java.net.HttpURLConnection(url) {
                 @Override public void disconnect() {}
                 @Override public boolean usingProxy() { return false; }
                 @Override public void connect() {}
                 @Override public int getResponseCode() {
+                    if (raw.contains("raw.githubusercontent.com")) return 404;
                     return raw.contains("release-assets.githubusercontent.com") ? 200 : 302;
                 }
                 @Override public String getHeaderField(String name) {
@@ -197,11 +227,10 @@ public class ThemeInstallerSecurityTest {
             };
         });
 
-        java.util.List<ThemeCatalogEntry> entries = client.fetchCatalog();
-        assertEquals(1, entries.size());
-        assertEquals("midnight", entries.get(0).id);
-        assertEquals(13, entries.get(0).version);
-        assertEquals(3, visited.size());
-        assertEquals(ThemeStoreClient.CATALOG_URL, visited.get(0));
+        java.util.List<ThemeCatalogEntry> entries = fallbackClient.fetchCatalog();
+        assertEquals(2, entries.size());
+        assertEquals(4, fallbackVisited.size());
+        assertEquals(ThemeStoreClient.CATALOG_URL, fallbackVisited.get(0));
+        assertEquals(ThemeStoreClient.RELEASE_CATALOG_URL, fallbackVisited.get(1));
     }
 }

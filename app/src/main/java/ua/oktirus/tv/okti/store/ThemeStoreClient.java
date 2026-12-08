@@ -53,10 +53,19 @@ public final class ThemeStoreClient {
     }
 
     public static final String CATALOG_URL =
+            "https://raw.githubusercontent.com/" + ThemeCatalogEntry.REPOSITORY + "/main/themes-index.json";
+    public static final String RELEASE_CATALOG_URL =
             "https://github.com/" + ThemeCatalogEntry.REPOSITORY + "/releases/latest/download/themes-index.json";
 
     public List<ThemeCatalogEntry> fetchCatalog() throws IOException, JSONException {
-        return ThemeCatalogEntry.parseCatalog(readJson(CATALOG_URL));
+        try {
+            return ThemeCatalogEntry.parseCatalog(readJson(CATALOG_URL));
+        } catch (GitHubHttpHelper.HttpStatusException error) {
+            if (error.statusCode == 404 && !isCancelled()) {
+                return ThemeCatalogEntry.parseCatalog(readJson(RELEASE_CATALOG_URL));
+            }
+            throw error;
+        }
     }
 
     public File downloadThemeZip(ThemeCatalogEntry entry, File downloadDir, IntConsumer progress) throws IOException {

@@ -19,6 +19,15 @@ public final class GitHubHttpHelper {
         void check() throws IOException;
     }
 
+    public static final class HttpStatusException extends IOException {
+        public final int statusCode;
+
+        public HttpStatusException(int statusCode, String message) {
+            super(message);
+            this.statusCode = statusCode;
+        }
+    }
+
     private GitHubHttpHelper() {}
 
     public static void validateGitHubUrl(String rawUrl) throws IOException {
@@ -105,9 +114,9 @@ public final class GitHubHttpHelper {
             if (code != 200) {
                 conn.disconnect();
                 activeTracker.accept(null);
-                if (code == 404) throw new IOException(msg404);
-                if (code == 403 || code == 429) throw new IOException(msgRateLimit);
-                throw new IOException(msgHttpPrefix + " (HTTP " + code + ").");
+                if (code == 404) throw new HttpStatusException(code, msg404);
+                if (code == 403 || code == 429) throw new HttpStatusException(code, msgRateLimit);
+                throw new HttpStatusException(code, msgHttpPrefix + " (HTTP " + code + ").");
             }
             return conn;
         }

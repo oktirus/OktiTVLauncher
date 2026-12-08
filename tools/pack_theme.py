@@ -20,6 +20,7 @@ OKTI_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORKSHOP_ROOT = os.path.dirname(OKTI_ROOT)
 THEMES_OUT = os.path.join(OKTI_ROOT, "releases", "themes")
 SOURCES_OUT = os.path.join(OKTI_ROOT, "theme-sources")
+VISIBILITY_CONFIG = os.path.join(SOURCES_OUT, "theme-visibility.json")
 CORE_SHARED_ASSETS = os.path.join(OKTI_ROOT, "app", "src", "main", "assets")
 
 REPO_THEMES = "oktirus/OktiTVThemes"
@@ -29,6 +30,15 @@ PUBLISHED_LEGACY_SHA256 = {
     "ghibli": "45b4e89d269e67bc8ef72c9349bf2e188c2bef7e437c2101b95ec12a5ac2dde5",
     "hogwarts": "0258745680da9025a531153b05831ff5736ba1bdba7e1e8da002b454ac5ec519",
 }
+
+
+def load_theme_visibility():
+    if not os.path.isfile(VISIBILITY_CONFIG):
+        return {}
+    with open(VISIBILITY_CONFIG, encoding="utf-8") as f:
+        data = json.load(f)
+    enabled = data.get("enabled", {})
+    return {k: bool(v) for k, v in enabled.items() if isinstance(k, str)}
 
 
 def unescape_java(s: str) -> str:
@@ -612,12 +622,14 @@ def pack_manifest(manifest, manifest_json, files, preview_scene, output_dir=THEM
     digest = sha256_file(zip_out)
     print(f"Packed {zip_name:<24} {size/1024/1024:6.2f} MB  ({len(packed_files):3d} files, {len(scenes):2d} scenes, {len(techniques):2d} effects)  sha256={digest[:12]}...")
 
+    visibility = load_theme_visibility()
     return {
         "id": tid,
         "name": meta["name"],
         "subtitle": meta["subtitle"],
         "version": ver,
         "minCoreVersion": meta["minCoreVersion"],
+        "enabled": visibility.get(tid, True),
         "bytes": size,
         "sha256": digest,
         "zipUrl": f"https://github.com/{REPO_THEMES}/releases/download/{RELEASE_TAG}/{zip_name}",
@@ -702,6 +714,9 @@ def main():
     else:
         entries = [pack_one(spec) for spec in THEME_SPECS]
         entries.extend(pack_source(directory) for directory in sources.values())
+    visibility = load_theme_visibility()
+    for item in entries:
+        item["enabled"] = visibility.get(item["id"], item.get("enabled", True))
     index = {
         "schemaVersion": 1,
         "repository": REPO_THEMES,

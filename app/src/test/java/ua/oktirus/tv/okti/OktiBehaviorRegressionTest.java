@@ -797,4 +797,65 @@ public class OktiBehaviorRegressionTest {
             ThemeManager.deleteTheme(app, "music_test");
         }
     }
+
+    @Test
+    public void themeStoreHidesDisabledRemoteAndInactiveInstalledThemesAndRestoresWhenReenabled() throws Exception {
+        Context app = RuntimeEnvironment.getApplication();
+        ThemeManager.loadAndActivate(app, ThemeManager.BUILTIN_THEME_ID);
+        PreferencesManager prefs = new PreferencesManager(app);
+        prefs.setDisabledThemeIds(null);
+
+        java.io.File ghibliZip = new java.io.File(app.getCacheDir(), "ghibli-vis-test.zip");
+        try (java.util.zip.ZipOutputStream zos = new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(ghibliZip))) {
+            zos.putNextEntry(new java.util.zip.ZipEntry("theme.json"));
+            String manifest = "{\"schemaVersion\":1,\"meta\":{\"id\":\"ghibli\",\"version\":1,\"minCoreVersion\":1,\"name\":\"Долина Ghibli\"},"
+                    + "\"scenes\":[{\"id\":\"s1\",\"title\":\"S1\",\"image\":\"scenes/s1.webp\",\"thumb\":\"scenes/s1.webp\"}],"
+                    + "\"techniques\":[{\"id\":\"t1\",\"name\":\"T1\",\"accentHex\":\"#ffffff\",\"mode\":\"t1\"}]}";
+            zos.write(manifest.getBytes(StandardCharsets.UTF_8));
+            zos.closeEntry();
+            zos.putNextEntry(new java.util.zip.ZipEntry("scenes/s1.webp"));
+            zos.write("fake".getBytes(StandardCharsets.UTF_8));
+            zos.closeEntry();
+        }
+        ua.oktirus.tv.okti.store.ThemeInstaller.installFromZipFile(app, ghibliZip, null);
+
+        ThemeStorePanel store = new ThemeStorePanel(app);
+        try {
+            String sha = "0".repeat(64);
+            store.setCatalogForTesting(java.util.List.of(
+                    new ua.oktirus.tv.okti.store.ThemeCatalogEntry("naruto", "Наруто · Коноха", "Sub", 1, 1, 1024, sha,
+                            "https://github.com/oktirus/OktiTVThemes/releases/download/v1/theme-naruto-v1.zip", "", true),
+                    new ua.oktirus.tv.okti.store.ThemeCatalogEntry("ghibli", "Долина Ghibli", "Sub", 1, 1, 1024, sha,
+                            "https://github.com/oktirus/OktiTVThemes/releases/download/v1/theme-ghibli-v1.zip", "", false),
+                    new ua.oktirus.tv.okti.store.ThemeCatalogEntry("hogwarts", "Гоґвортс · Кінохроніки", "Sub", 1, 1, 1024, sha,
+                            "https://github.com/oktirus/OktiTVThemes/releases/download/v1/theme-hogwarts-v1.zip", "", false),
+                    new ua.oktirus.tv.okti.store.ThemeCatalogEntry("midnight", "Українське Різдво", "Sub", 13, 5, 1024, sha,
+                            "https://github.com/oktirus/OktiTVThemes/releases/download/v2/theme-midnight-v13.zip", "", true)
+            ));
+            LinearLayout listHost = getField(store, "listHost");
+            // Only builtin + naruto + midnight = 3 rows (ghibli installed & hogwarts remote are hidden!)
+            assertEquals("Only builtin, naruto and midnight must be shown", 3, listHost.getChildCount());
+            assertTrue(prefs.getDisabledThemeIds().contains("ghibli"));
+            assertTrue(prefs.getDisabledThemeIds().contains("hogwarts"));
+            assertFalse(prefs.getDisabledThemeIds().contains("naruto"));
+
+            // Re-enabling ghibli immediately restores it to the list
+            store.setCatalogForTesting(java.util.List.of(
+                    new ua.oktirus.tv.okti.store.ThemeCatalogEntry("naruto", "Наруто · Коноха", "Sub", 1, 1, 1024, sha,
+                            "https://github.com/oktirus/OktiTVThemes/releases/download/v1/theme-naruto-v1.zip", "", true),
+                    new ua.oktirus.tv.okti.store.ThemeCatalogEntry("ghibli", "Долина Ghibli", "Sub", 1, 1, 1024, sha,
+                            "https://github.com/oktirus/OktiTVThemes/releases/download/v1/theme-ghibli-v1.zip", "", true),
+                    new ua.oktirus.tv.okti.store.ThemeCatalogEntry("hogwarts", "Гоґвортс · Кінохроніки", "Sub", 1, 1, 1024, sha,
+                            "https://github.com/oktirus/OktiTVThemes/releases/download/v1/theme-hogwarts-v1.zip", "", false),
+                    new ua.oktirus.tv.okti.store.ThemeCatalogEntry("midnight", "Українське Різдво", "Sub", 13, 5, 1024, sha,
+                            "https://github.com/oktirus/OktiTVThemes/releases/download/v2/theme-midnight-v13.zip", "", true)
+            ));
+            assertEquals("Re-enabling ghibli must show 4 rows", 4, listHost.getChildCount());
+            assertFalse(prefs.getDisabledThemeIds().contains("ghibli"));
+        } finally {
+            store.release();
+            ThemeManager.deleteTheme(app, "ghibli");
+            prefs.setDisabledThemeIds(null);
+        }
+    }
 }
