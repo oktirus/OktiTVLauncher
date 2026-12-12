@@ -644,13 +644,77 @@ public class OktiUiRenderTest {
             assertEquals(1.06f, hogwarts.getTechniqueScale("golden_snitch"), 0.001f);
             assertEquals(1.38f, hogwarts.getTechniqueScale("time_turner"), 0.001f);
             assertEquals(1.36f, hogwarts.getTechniqueScale("patronus"), 0.001f);
+            assertEquals(1.34f, hogwarts.getTechniqueScale("avada_kedavra"), 0.001f);
             assertEquals(1.32f, hogwarts.getTechniqueScale("lumos"), 0.001f);
             assertEquals(1.32f, hogwarts.getTechniqueScale("phoenix_flame"), 0.001f);
             assertEquals(1.32f, hogwarts.getTechniqueScale("owl_post"), 0.001f);
+
         } finally {
             naruto.release();
             ghibli.release();
             hogwarts.release();
+        }
+    }
+
+    @Test
+    public void hogwartsSpellsRenderDistinctMotionAndSafeStaticPreviews() {
+        FocusEffectDriver driver = FocusEffectRegistry.create(RuntimeEnvironment.getApplication(), "hogwarts", null);
+        Bitmap frame = Bitmap.createBitmap(300, 220, Bitmap.Config.ARGB_8888);
+        Bitmap idle = Bitmap.createBitmap(300, 220, Bitmap.Config.ARGB_8888);
+        Bitmap empty = Bitmap.createBitmap(300, 220, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(frame);
+        android.graphics.RectF preview = new android.graphics.RectF(24f, 24f, 276f, 196f);
+        try {
+            for (String spell : List.of("patronus", "avada_kedavra", "lumos", "time_turner", "owl_post")) {
+                int saves = canvas.getSaveCount();
+                long time = 17_000_001_250L;
+                frame.eraseColor(Color.TRANSPARENT);
+                driver.drawEffect(canvas, spell, 150f, 125f, 0f, time, 0.9f, true);
+                driver.drawEffect(canvas, spell, 150f, 125f, -5f, time, 0f, false);
+                driver.drawTrail(canvas, spell, 32f, 140f, 270f, 140f, 0f, 1.25);
+                assertTrue(spell, frame.sameAs(empty));
+
+                idle.eraseColor(Color.TRANSPARENT);
+                driver.drawEffect(new Canvas(idle), spell, 150f, 125f, 55f, time, 0f, true);
+                assertFalse(spell, idle.sameAs(empty));
+                driver.drawEffect(canvas, spell, 150f, 125f, 55f, time, 0.81f, true);
+                boolean owl = "owl_post".equals(spell);
+                // This standalone renderer has no theme atlas. Owl Post uses its quiet legacy cue.
+                assertEquals(spell, owl, frame.sameAs(idle));
+
+                frame.eraseColor(Color.TRANSPARENT);
+                driver.drawTrail(canvas, spell, 32f, 140f, 270f, 140f, 0.27f, 1.25);
+                assertEquals("Separate trail " + spell, !owl, driver.usesFocusTrail(spell));
+                assertEquals("Trail pixels " + spell, owl, frame.sameAs(empty));
+                if ("avada_kedavra".equals(spell)) {
+                    Bitmap aliasFrame = Bitmap.createBitmap(300, 220, Bitmap.Config.ARGB_8888);
+                    try {
+                        driver.drawTrail(new Canvas(aliasFrame), "phoenix_flame", 32f, 140f, 270f, 140f, 0.27f, 1.25);
+                        assertTrue("Saved Phoenix Flame selection uses the new effect", frame.sameAs(aliasFrame));
+                    } finally {
+                        aliasFrame.recycle();
+                    }
+                }
+
+                frame.eraseColor(Color.TRANSPARENT);
+                driver.drawStaticPreview(canvas, spell, preview);
+                assertFalse(spell, frame.sameAs(empty));
+                for (int x = (int) preview.left; x < preview.right; x++) {
+                    assertEquals(spell, 0, Color.alpha(frame.getPixel(x, (int) preview.top)));
+                    assertEquals(spell, 0, Color.alpha(frame.getPixel(x, (int) preview.bottom - 1)));
+                }
+                assertEquals(spell, saves, canvas.getSaveCount());
+
+                driver.clearCache();
+                frame.eraseColor(Color.TRANSPARENT);
+                driver.drawEffect(canvas, spell, 150f, 125f, 55f, time, 0f, true);
+                assertTrue("Rebuilt cache matches " + spell, frame.sameAs(idle));
+            }
+        } finally {
+            driver.release();
+            frame.recycle();
+            idle.recycle();
+            empty.recycle();
         }
     }
 

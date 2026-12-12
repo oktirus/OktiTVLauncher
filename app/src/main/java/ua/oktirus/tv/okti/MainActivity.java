@@ -111,6 +111,8 @@ public class MainActivity extends Activity {
     private TextView heroAuthorView;
     private OutlinedGlyphButton sceneChoiceBtn;
     private EffectShortcutButton effectShortcutButton;
+    private View dockHeadingRow;
+    private View heroContent;
     private DockView dockView;
 
     private ScenesPanel scenesPanel;
@@ -163,7 +165,7 @@ public class MainActivity extends Activity {
 
         updateController = new UpdateController(
                 this,
-                () -> !isAnyPanelVisible()
+                () -> hasWindowFocus() && !isAnyPanelVisible()
                         && !audioController.isLaunching()
                         && !homeSetup.isPromptShowing()
                         && (ambientOverlay == null || ambientOverlay.getVisibility() != View.VISIBLE),
@@ -502,6 +504,7 @@ public class MainActivity extends Activity {
 
         LinearLayout copy = new LinearLayout(this);
         copy.setOrientation(LinearLayout.VERTICAL);
+        heroContent = copy;
         hero.addView(copy, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -636,6 +639,7 @@ public class MainActivity extends Activity {
         });
         heading.addView(effectShortcutButton);
 
+        dockHeadingRow = heading;
         section.addView(heading);
 
         // Borderless App Dock
@@ -876,6 +880,16 @@ public class MainActivity extends Activity {
             focusOverlay.trimMemoryToCurrentEffect();
         }
         syncFocusOverlayZOrder(tech.getId());
+        if (dockHeadingRow != null) {
+            focusOverlay.setFlightCeilingView(dockHeadingRow);
+            boolean compact = AdaptiveGridHelper.isCompactViewport(this);
+            boolean owl = "owl_post".equals(tech.getId());
+            int lift = compact ? 25 : 39;
+            int heroClearance = compact ? 14 : 20;
+            dockHeadingRow.setTranslationY(owl ? -dp(lift) : 0f);
+            // Give the larger owl a clear space above the dock without crowding the scene picker.
+            heroContent.setTranslationY(owl ? -dp(heroClearance) : 0f);
+        }
         effectShortcutButton.setTechnique(tech.getName(), tech.getAccentColor());
     }
 
@@ -1428,10 +1442,7 @@ public class MainActivity extends Activity {
         super.onResume();
         resumed = true;
         if (homeSetup != null) homeSetup.onResume();
-        if (updateController != null) {
-            updateController.onResume();
-            updateController.checkAutomatically();
-        }
+        if (updateController != null) updateController.onResume();
         if (themeAutoUpdateController != null) {
             themeAutoUpdateController.checkAutomatically();
         }
@@ -1457,6 +1468,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         resumed = false;
+        if (updateController != null) updateController.onPause();
         super.onPause();
         mainHandler.removeCallbacks(clockTick);
         mainHandler.removeCallbacks(sceneRotationRunnable);
@@ -1484,6 +1496,7 @@ public class MainActivity extends Activity {
                 homeSetup.onWindowFocus();
                 homeSetup.showFirstRunPrompt();
             }
+            if (updateController != null) updateController.onHomeAvailable();
             if (!isAnyPanelVisible() && (ambientOverlay == null || ambientOverlay.getVisibility() != View.VISIBLE)) {
                 View cur = getCurrentFocus();
                 if (cur == null || !isDescendantOf(cur, homeShell)) {

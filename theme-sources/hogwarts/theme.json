@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "meta": {
     "id": "hogwarts",
-    "version": 1,
-    "minCoreVersion": 1,
+    "version": 2,
+    "minCoreVersion": 9,
     "name": "Гоґвортс · Кінохроніки",
-    "subtitle": "35mm кінематографія · 8 сцен замку, 6 заклять і політ над замком",
+    "subtitle": "35mm кінематографія · 20 сцен замку, 6 заклять і політ над замком",
     "effectDriver": "hogwarts",
     "glyphStyle": "hogwarts",
     "brandLogoAsset": ""
@@ -50,7 +50,7 @@
     "libraryTitle": "Архів замку",
     "librarySubtitle": "Усі застосунки телевізора",
     "scenesTitle": "Кінохроніки",
-    "scenesSubtitle": "8 кінематографічних сцен Гоґвортсу",
+    "scenesSubtitle": "20 кінематографічних сцен Гоґвортсу",
     "effectsTitle": "Закляття",
     "effectsSubtitle": "6 чарівних ефектів навігації",
     "settingsTitle": "Налаштування",
@@ -206,6 +206,210 @@
         "#eef6fc",
         "#b9d4e8"
       ]
+    },
+    {
+      "id": "hagrid_hut",
+      "title": "Хатина Геґріда",
+      "subtitle": "Край Забороненого лісу",
+      "badge": "Кам’яна хатина, гарбузи й дим із комина",
+      "accentHex": "#d99b52",
+      "darkText": false,
+      "heroTitle": "Тихий<br><em>прихисток.</em>",
+      "heroDesc": "У вікнах лісника горить теплий вогонь, а за соснами дихає осінній туман.",
+      "image": "scenes/scene-hagrid_hut.jpg",
+      "thumb": "scenes/thumb-hagrid_hut.webp",
+      "particles": "mist",
+      "palette": [
+        "#e6be86",
+        "#9ba898"
+      ]
+    },
+    {
+      "id": "gryffindor_common",
+      "title": "Вітальня Ґрифіндору",
+      "subtitle": "Тепло каміна у вежі",
+      "badge": "Гобелени, шкіряні крісла й дощ за вікном",
+      "accentHex": "#d96b43",
+      "darkText": false,
+      "heroTitle": "Серце<br><em>відваги.</em>",
+      "heroDesc": "Тріск дров у каміні зігріває вежу, поки за шибками шумить шотландська злива.",
+      "image": "scenes/scene-gryffindor_common.jpg",
+      "thumb": "scenes/thumb-gryffindor_common.webp",
+      "particles": "candle",
+      "palette": [
+        "#f2be7a",
+        "#c9593b"
+      ]
+    },
+    {
+      "id": "slytherin_dungeon",
+      "title": "Підземелля Слизерину",
+      "subtitle": "Склепіння під Чорним озером",
+      "badge": "Смарагдове підводне світло й камін",
+      "accentHex": "#52b788",
+      "darkText": false,
+      "heroTitle": "Глибина<br><em>амбіцій.</em>",
+      "heroDesc": "Крізь високі вікна підземелля ллється приглушене світло глибоких вод озера.",
+      "image": "scenes/scene-slytherin_dungeon.jpg",
+      "thumb": "scenes/thumb-slytherin_dungeon.webp",
+      "particles": "mist",
+      "palette": [
+        "#8fd4b6",
+        "#3c8d6b"
+      ]
+    },
+    {
+      "id": "potions_dungeon",
+      "title": "Клас зіллєваріння",
+      "subtitle": "Кам’яні склепіння підземель",
+      "badge": "Казан, скляні слоїки й світло смолоскипа",
+      "accentHex": "#c9a45c",
+      "darkText": false,
+      "heroTitle": "Тонке<br><em>мистецтво.</em>",
+      "heroDesc": "Над чавунним казаном підіймається легка пара серед сотень давніх склянок.",
+      "image": "scenes/scene-potions_dungeon.jpg",
+      "thumb": "scenes/thumb-potions_dungeon.webp",
+      "particles": "mist",
+      "palette": [
+        "#e6c88a",
+        "#8d7c5c"
+      ]
+    },
+    {
+      "id": "platform_934",
+      "title": "Платформа 9¾",
+      "subtitle": "Вокзал Кінгс-Крос на світанку",
+      "badge": "Пара локомотива й вікторіанські арки",
+      "accentHex": "#c85848",
+      "darkText": false,
+      "heroTitle": "Початок<br><em>шляху.</em>",
+      "heroDesc": "Біла пара огортає червоний локомотив під високим скляним склепінням вокзалу.",
+      "image": "scenes/scene-platform_934.jpg",
+      "thumb": "scenes/thumb-platform_934.webp",
+      "particles": "mist",
+      "palette": [
+        "#ead6be",
+        "#c85848"
+      ]
+    },
+    {
+      "id": "forbidden_forest",
+      "title": "Заборонений ліс",
+      "subtitle": "Місячний туман серед сосен",
+      "badge": "Давні стовбури й сріблястий промінь",
+      "accentHex": "#7fa8c9",
+      "darkText": false,
+      "heroTitle": "Шепіт<br><em>темряви.</em>",
+      "heroDesc": "Холодне місячне сяйво пробивається крізь крони вікових шотландських сосен.",
+      "image": "scenes/scene-forbidden_forest.jpg",
+      "thumb": "scenes/thumb-forbidden_forest.webp",
+      "particles": "mist",
+      "palette": [
+        "#b5cfe6",
+        "#6485a3"
+      ]
+    },
+    {
+      "id": "astronomy_tower",
+      "title": "Астрономічна вежа",
+      "subtitle": "Зоряне небо над замком",
+      "badge": "Латунний телескоп і кам’яна лоджія",
+      "accentHex": "#8fb4e0",
+      "darkText": false,
+      "heroTitle": "Погляд<br><em>до зірок.</em>",
+      "heroDesc": "На високому балконі вежі тихо мерехтить ліхтар поруч із давнім телескопом.",
+      "image": "scenes/scene-astronomy_tower.jpg",
+      "thumb": "scenes/thumb-astronomy_tower.webp",
+      "particles": "candle",
+      "palette": [
+        "#f0cf89",
+        "#7ea4d4"
+      ]
+    },
+    {
+      "id": "owlery_tower",
+      "title": "Совятня Гоґвортсу",
+      "subtitle": "Світанок у кам’яній вежі",
+      "badge": "Готичні арки й тихі сови на світанку",
+      "accentHex": "#c7b28e",
+      "darkText": false,
+      "heroTitle": "Крила<br><em>світанку.</em>",
+      "heroDesc": "Крізь відкриті кам’яні арки долинає морозний вітер засніжених вершин.",
+      "image": "scenes/scene-owlery_tower.jpg",
+      "thumb": "scenes/thumb-owlery_tower.webp",
+      "particles": "owl_feather",
+      "palette": [
+        "#e6dbc8",
+        "#9ba8b4"
+      ]
+    },
+    {
+      "id": "wooden_bridge",
+      "title": "Критий міст Гоґвортсу",
+      "subtitle": "Дерев’яна галерея над ущелиною",
+      "badge": "Вологі дошки, ліхтарі й гірська мряка",
+      "accentHex": "#c29b67",
+      "darkText": false,
+      "heroTitle": "Між скель<br><em>і туману.</em>",
+      "heroDesc": "Старі дубові балки ховають перехід від шотландського дощу над глибокою ущелиною.",
+      "image": "scenes/scene-wooden_bridge.jpg",
+      "thumb": "scenes/thumb-wooden_bridge.webp",
+      "particles": "mist",
+      "palette": [
+        "#d8be98",
+        "#8b9990"
+      ]
+    },
+    {
+      "id": "dumbledore_office",
+      "title": "Кабінет Дамблдора",
+      "subtitle": "Кругла вежа мудрості",
+      "badge": "Фоліанти, астролябії й тихе світло",
+      "accentHex": "#e3b963",
+      "darkText": false,
+      "heroTitle": "Світло<br><em>мудрості.</em>",
+      "heroDesc": "Між високими полицями фоліантів тихо обертаються тонкі латунні прилади.",
+      "image": "scenes/scene-dumbledore_office.jpg",
+      "thumb": "scenes/thumb-dumbledore_office.webp",
+      "particles": "pages",
+      "palette": [
+        "#f3d593",
+        "#b58d4a"
+      ]
+    },
+    {
+      "id": "greenhouse_herbology",
+      "title": "Теплиця гербології",
+      "subtitle": "Скляна оранжерея в тумані",
+      "badge": "Волога папороть, горщики й вежі за склом",
+      "accentHex": "#7fa874",
+      "darkText": false,
+      "heroTitle": "Подих<br><em>живої землі.</em>",
+      "heroDesc": "Крізь запітніле вікторіанське скло проступають силуети веж у ранковому тумані.",
+      "image": "scenes/scene-greenhouse_herbology.jpg",
+      "thumb": "scenes/thumb-greenhouse_herbology.webp",
+      "particles": "mist",
+      "palette": [
+        "#b2cf9e",
+        "#6f8f66"
+      ]
+    },
+    {
+      "id": "gringotts_hall",
+      "title": "Банк Ґрінґотс",
+      "subtitle": "Велика мармурова зала",
+      "badge": "Колони, люстри й старовинні конторки",
+      "accentHex": "#d8b468",
+      "darkText": false,
+      "heroTitle": "Скарбниця<br><em>магії.</em>",
+      "heroDesc": "Кришталеві люстри й зелені банківські лампи відбиваються у тиші мармурової зали.",
+      "image": "scenes/scene-gringotts_hall.jpg",
+      "thumb": "scenes/thumb-gringotts_hall.webp",
+      "particles": "candle",
+      "palette": [
+        "#efe0bd",
+        "#b69250"
+      ]
     }
   ],
   "quotes": {
@@ -248,6 +452,66 @@
       "id": "luna",
       "author": "Луна Лавґуд",
       "text": "Речі, які ми втрачаємо, завжди знаходять спосіб повернутися до нас."
+    },
+    "hagrid_hut": {
+      "id": "hagrid",
+      "author": "Рубеус Геґрід",
+      "text": "Те, що має статися, все одно станеться — і ми зустрінемо це разом, коли настане час."
+    },
+    "gryffindor_common": {
+      "id": "mcgonagall",
+      "author": "Мінерва Макґонеґел",
+      "text": "Справжня відвага народжується там, де серце не відступає перед темрявою."
+    },
+    "slytherin_dungeon": {
+      "id": "slughorn",
+      "author": "Горацій Слизоріг",
+      "text": "Великі задуми люблять тишу, витримку й холодний розум."
+    },
+    "potions_dungeon": {
+      "id": "snape",
+      "author": "Северус Снейп",
+      "text": "Зіллєваріння — це тонка наука й точне мистецтво, де немає місця поспіху."
+    },
+    "platform_934": {
+      "id": "molly",
+      "author": "Молі Візлі",
+      "text": "Просто йди просто вперед — і перед тобою відкриється дорога, яку бачать не всі."
+    },
+    "forbidden_forest": {
+      "id": "firenze",
+      "author": "Флоренц",
+      "text": "Навіть у найглибшому лісі світло зірок підказує шлях тим, хто вміє слухати."
+    },
+    "astronomy_tower": {
+      "id": "dumbledore",
+      "author": "Албус Дамблдор",
+      "text": "Саме наш вибір показує, ким ми є насправді — значно більше, ніж наші здібності."
+    },
+    "owlery_tower": {
+      "id": "harry",
+      "author": "Гаррі Поттер",
+      "text": "Навіть на відстані сотень миль добра звістка завжди знаходить свого адресата."
+    },
+    "wooden_bridge": {
+      "id": "lupin",
+      "author": "Ремус Люпин",
+      "text": "Найбільше ми боїмося самого страху — варто зробити крок, і туман відступає."
+    },
+    "dumbledore_office": {
+      "id": "dumbledore",
+      "author": "Албус Дамблдор",
+      "text": "Допомога у Гоґвортсі завжди приходить до тих, хто про неї просить."
+    },
+    "greenhouse_herbology": {
+      "id": "neville",
+      "author": "Невіл Лонґботом",
+      "text": "Терпіння й турбота здатні виростити силу навіть там, де ніхто її не чекав."
+    },
+    "gringotts_hall": {
+      "id": "hagrid",
+      "author": "Рубеус Геґрід",
+      "text": "Немає на світі надійнішого місця для скарбів, ніж старовинні склепіння Ґрінґотсу."
     }
   },
   "techniques": [
@@ -265,39 +529,39 @@
       "subtitle": "Сріблястий щит світла",
       "accentHex": "#9cd8ff",
       "mode": "patronus",
-      "description": "Сріблясто-блакитне сяйво й захисні хвилі Патронуса навколо картки."
+      "description": "Сріблясто-блакитний вихор світла, туману й ефірних променів."
     },
     {
       "id": "lumos",
       "name": "Люмос Максима",
-      "subtitle": "Кіноспалах чарівної палички",
+      "subtitle": "Спалах палички",
       "accentHex": "#6bc5ff",
       "mode": "lumos",
-      "description": "Крижано-блакитне анаморфотне сяйво чарівної палички та яскраві промені."
+      "description": "Білий спалах, шлейф туману й золотий пил."
     },
     {
-      "id": "phoenix_flame",
-      "name": "Полум’я Фенікса",
-      "subtitle": "Фоукс · пісня відродження",
-      "accentHex": "#f07855",
-      "mode": "phoenix_flame",
-      "description": "Рубіново-золотий вінок полум’я та жаркі іскри фенікса."
+      "id": "avada_kedavra",
+      "name": "Авада Кедавра",
+      "subtitle": "Смертельне прокляття",
+      "accentHex": "#38ff64",
+      "mode": "avada_kedavra",
+      "description": "Смарагдова блискавка з отруйним димом і плазмовими розрядами."
     },
     {
       "id": "time_turner",
       "name": "Часоворот",
-      "subtitle": "Золоті кільця часу",
+      "subtitle": "Латунь і пісок",
       "accentHex": "#e6bc66",
       "mode": "time_turner",
-      "description": "Обертові гравіровані кільця астролябії та піщинки часу."
+      "description": "Вкладені ободи й двоїння часу."
     },
     {
       "id": "owl_post",
       "name": "Совина пошта",
-      "subtitle": "Гедвіґа · вісниця Гоґвортсу",
+      "subtitle": "Снігова сова Гедвіґа",
       "accentHex": "#ede6d6",
       "mode": "owl_post",
-      "description": "Біле совине пір’я й золоті відблиски поштових печаток."
+      "description": "Оглядається, чистить крила й перелітає між іконками."
     }
   ],
   "musicTracks": [
@@ -344,9 +608,9 @@
       "asset": "audio/hp-time_turner-focus.wav"
     },
     {
-      "id": "phoenix_ember",
-      "title": "Іскра Фенікса",
-      "asset": "audio/hp-phoenix_flame-focus.wav"
+      "id": "avada_bolt",
+      "title": "Спалах Авади Кедаври",
+      "asset": "audio/hp-avada_kedavra-focus.wav"
     }
   ],
   "audio": {

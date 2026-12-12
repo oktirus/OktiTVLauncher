@@ -262,6 +262,7 @@ public final class FocusEffectRegistry {
             if ("golden_snitch".equals(id)) return 1.06f;
             if ("time_turner".equals(id)) return 1.38f;
             if ("patronus".equals(id)) return 1.36f;
+            if ("avada_kedavra".equals(id)) return 1.34f;
             return 1.32f;
         }
 
@@ -270,10 +271,19 @@ public final class FocusEffectRegistry {
             return "golden_snitch".equals(effectId);
         }
 
+        @Override public boolean allowsLongDockHop(String effectId) { return "owl_post".equals(effectId); }
+
+        @Override public boolean tracksIconPerch(String effectId) { return "owl_post".equals(effectId); }
+
+        @Override public void setFlightCeiling(float y) { renderer.setOwlFlightCeiling(y); }
+
+        @Override public boolean usesFocusTrail(String effectId) { return !"owl_post".equals(effectId); }
+
         @Override
         public void drawEffect(Canvas canvas, String effectId, RectF b, double elapsedSec, boolean motionEnabled) {
             float r = Math.min(b.width(), b.height()) * 0.45f * getTechniqueScale(effectId);
-            drawEffect(canvas, effectId, b.centerX(), b.centerY(), r,
+            float y = tracksIconPerch(effectId) ? b.centerY() - 0.72f * r : b.centerY();
+            drawEffect(canvas, effectId, b.centerX(), y, r,
                     motionEnabled ? (long) (elapsedSec * 1000.0) : 0L, 0f, motionEnabled);
         }
 
@@ -300,6 +310,8 @@ public final class FocusEffectRegistry {
         public void hopMascotTo(String effectId, float targetCx, float targetCy, float targetR, long nowMs) {
             if ("golden_snitch".equals(effectId)) {
                 renderer.hopSnitchTo(snitch, targetCx, targetCy, targetR, nowMs);
+            } else if ("owl_post".equals(effectId)) {
+                renderer.hopOwlTo(targetCx, targetCy, targetR, nowMs);
             }
         }
 
@@ -309,6 +321,7 @@ public final class FocusEffectRegistry {
             snitch.landTime = 0L;
             snitch.hoverEpochMs = 0L;
             snitch.clearTrail();
+            renderer.resetOwl();
         }
 
         @Override

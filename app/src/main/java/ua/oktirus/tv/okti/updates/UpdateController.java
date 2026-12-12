@@ -43,6 +43,8 @@ public final class UpdateController {
     private long autoOfferedCode;
     private long lastFailureElapsed = -1L;
     private final Runnable offerPending = this::offerPendingUpdate;
+    private final Runnable pollForUpdate = this::pollWhileResumed;
+    private boolean resumed;
     private File readyApk;
     private boolean waitingForPermission;
     private boolean closed;
@@ -113,7 +115,7 @@ public final class UpdateController {
     }
 
     private void offerPendingUpdate() {
-        if (closed || busy || isShowing() || pendingUpdate == null || pendingUpdate.versionCode == autoOfferedCode
+        if (closed || !resumed || busy || isShowing() || pendingUpdate == null || pendingUpdate.versionCode == autoOfferedCode
                 || !canPrompt.getAsBoolean()) return;
         autoOfferedCode = pendingUpdate.versionCode;
         showAvailable(pendingUpdate);
@@ -235,10 +237,25 @@ public final class UpdateController {
     }
 
     public void onResume() {
-        if (!waitingForPermission || closed) return;
+        if (closed) return;
+        resumed = true;
+        main.removeCallbacks(pollForUpdate);
+        main.post(pollForUpdate);
+        if (!waitingForPermission) return;
         waitingForPermission = false;
         if (activity.getPackageManager().canRequestPackageInstalls()) showReady();
         else Toast.makeText(activity, "Дозвіл не надано. Поточна версія працює далі.", Toast.LENGTH_LONG).show();
+    }
+
+    public void onPause() {
+        resumed = false;
+        main.removeCallbacks(pollForUpdate);
+    }
+
+    private void pollWhileResumed() {
+        if (!resumed || closed) return;
+        checkAutomatically();
+        main.postDelayed(pollForUpdate, RETRY_INTERVAL_MS);
     }
 
     private void install() {
@@ -328,6 +345,7 @@ public final class UpdateController {
 
     public void close() {
         closed = true;
+        onPause();
         cancel();
         discardReadyApk();
         worker.shutdownNow();

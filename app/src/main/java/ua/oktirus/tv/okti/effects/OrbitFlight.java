@@ -19,6 +19,7 @@ final class OrbitFlight {
     private float fromX, fromY, fromRadius, fromVx, fromVy, fromVr, lift;
     private float centerX, centerY, centerVx, centerVy, radiusVelocity;
     private float x, y, radius, depth, bank, transfer;
+    private float progress = 1f;
 
     OrbitFlight(int periodMs, float width, float height) {
         this.periodMs = periodMs;
@@ -27,6 +28,10 @@ final class OrbitFlight {
     }
 
     void launch(float cx, float cy, float r, long now) {
+        launch(cx, cy, r, now, 520L, 400L, 0.95f);
+    }
+
+    void launch(float cx, float cy, float r, long now, long baseMs, long extraMs, float liftRatio) {
         if (!positioned || r <= 0f) return;
         sample(now);
         fromX = centerX;
@@ -37,8 +42,8 @@ final class OrbitFlight {
         fromVr = radiusVelocity;
         float distance = (float) Math.hypot(cx - fromX, cy - fromY);
         start = now;
-        duration = 520L + Math.min(400L, Math.round(65f * distance / r));
-        lift = Math.min(r * 0.95f, distance * 0.24f);
+        duration = baseMs + Math.min(extraMs, Math.round(65f * distance / r));
+        lift = Math.min(r * liftRatio, distance * 0.24f);
         setTarget(cx, cy, r);
     }
 
@@ -51,10 +56,12 @@ final class OrbitFlight {
         sample(now);
         // Compress the curve at the edge so the figure stays in view around the end cards.
         float margin = Math.min(radius * clearance, viewportWidth * 0.25f);
-        if (x < 2f * margin) {
-            x = margin + margin * margin / (3f * margin - x);
-        } else if (x > viewportWidth - 2f * margin) {
-            x = viewportWidth - margin - margin * margin / (3f * margin - viewportWidth + x);
+        if (margin > 0f) {
+            if (x < 2f * margin) {
+                x = margin + margin * margin / (3f * margin - x);
+            } else if (x > viewportWidth - 2f * margin) {
+                x = viewportWidth - margin - margin * margin / (3f * margin - viewportWidth + x);
+            }
         }
         if (trailCount == 0 || now - trailTime[index(trailCount - 1)] >= TRAIL_INTERVAL_MS) {
             int i = index(trailCount);
@@ -76,9 +83,11 @@ final class OrbitFlight {
         centerX = targetX;
         centerY = targetY;
         radius = targetRadius;
+        progress = 1f;
         centerVx = centerVy = radiusVelocity = transfer = 0f;
         if (duration > 0L && now - start < duration) {
             float t = Math.max(0f, (now - start) / (float) duration);
+            progress = t;
             float eased = t * t * (3f - 2f * t);
             float tangent = t * (1f - t) * (1f - t) * duration;
             float easedVelocity = 6f * t * (1f - t) / duration;
@@ -111,6 +120,7 @@ final class OrbitFlight {
     void reset() {
         positioned = false;
         duration = 0L;
+        progress = 1f;
         trailHead = trailCount = 0;
     }
 
@@ -120,6 +130,9 @@ final class OrbitFlight {
     float depth() { return depth; }
     float bank() { return bank; }
     float transfer() { return transfer; }
+    float progress() { return progress; }
+
+    boolean isTransferring(long now) { return duration > 0L && now - start < duration; }
 
     int trailCount() { return trailCount; }
     float trailX(int i) { return trailX[index(i)]; }

@@ -550,12 +550,15 @@ def pack_one(spec: dict):
 
     assets_dir = spec["assetsDir"]
     files = collect_assets(assets_dir)
-    # Okti-specific icons overlaid on the existing launcher assets.
+    # Okti-specific icons and asset overrides overlaid on the existing launcher assets.
     icons = os.path.join(src_manifest_dir, "icons")
     if os.path.isdir(icons):
         for name in os.listdir(icons):
             if name.lower().endswith(".webp"):
                 files[f"icons/{name}"] = os.path.join(icons, name)
+    overrides = os.path.join(src_manifest_dir, "overrides")
+    if os.path.isdir(overrides):
+        files.update(collect_assets(overrides))
     return pack_manifest(manifest, manifest_json, files, spec["previewScene"])
 
 
@@ -658,6 +661,9 @@ def pack_source(directory, output_dir=THEMES_OUT, legacy_assets=None):
         files.pop("theme.json", None)
         files.pop("preview.webp", None)
         files.update({f"icons/{name}": path for name, path in collect_assets(os.path.join(directory, "icons")).items()})
+        overrides = os.path.join(directory, "overrides")
+        if os.path.isdir(overrides):
+            files.update(collect_assets(overrides))
     return pack_manifest(manifest, manifest_json, files, preview_scene, output_dir)
 
 

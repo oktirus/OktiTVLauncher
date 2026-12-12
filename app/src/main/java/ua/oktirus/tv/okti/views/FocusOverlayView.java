@@ -1,8 +1,11 @@
 package ua.oktirus.tv.okti.views;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.RectF;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.Drawable;
 import android.os.SystemClock;
 import android.util.AttributeSet;
 import android.view.View;
@@ -46,12 +49,17 @@ public class FocusOverlayView extends View {
     private String lastUnderlayEffectId = null;
     private View targetView = null;
     private ViewGroup targetGroup;
+    private View flightCeilingView;
     private View lastDrawnMascotTarget = null;
     private float lastMascotTargetX = -1f;
     private float lastMascotTargetY = -1f;
 
     private final int[] targetLoc = new int[2];
     private final int[] overlayLoc = new int[2];
+    private final int[] ceilingLoc = new int[2];
+    private final float[] perchPoint = new float[2];
+    private Drawable perchDrawable;
+    private float perchTopFraction;
     private final List<Trail> activeTrails = new ArrayList<>();
 
     private float currentCx = -1f;
@@ -157,6 +165,10 @@ public class FocusOverlayView extends View {
     /** Defines a shared surface for cards distributed across separate rows. */
     public void setTargetGroup(ViewGroup group) {
         targetGroup = group;
+    }
+
+    public void setFlightCeilingView(View view) {
+        flightCeilingView = view;
     }
 
     public void setEffectId(String effectId) {
@@ -272,6 +284,7 @@ public class FocusOverlayView extends View {
         targetCx = bounds.centerX();
         targetCy = bounds.centerY();
         targetR = baseR * scale;
+        if (driver != null && driver.tracksIconPerch(effectId)) targetCy -= 0.72f * targetR;
         currentCx = targetCx;
         currentCy = targetCy;
         currentR = targetR;
@@ -295,6 +308,7 @@ public class FocusOverlayView extends View {
 
     private void resetMascotTracking() {
         lastDrawnMascotTarget = null;
+        perchDrawable = null;
         if (driver != null) driver.resetMascotState();
     }
 
@@ -340,6 +354,38 @@ public class FocusOverlayView extends View {
             if (vg.getChildCount() > 0) return vg.getChildAt(0);
         }
         return root;
+    }
+
+    private float perchY(View emblem, float top) {
+        float fallback = targetCy - targetR * 0.72f;
+        if (!(emblem instanceof ImageView image)) return fallback;
+        Drawable drawable = image.getDrawable();
+        if (!(drawable instanceof BitmapDrawable icon) || icon.getBounds().isEmpty()) return fallback;
+        if (drawable != perchDrawable) {
+            perchDrawable = drawable;
+            perchTopFraction = findArtworkTop(icon.getBitmap());
+        }
+        if (perchTopFraction < 0f) return fallback;
+        perchPoint[0] = icon.getBounds().centerX();
+        perchPoint[1] = icon.getBounds().top + perchTopFraction * icon.getBounds().height();
+        image.getImageMatrix().mapPoints(perchPoint);
+        return top + (image.getPaddingTop() + perchPoint[1]) * image.getScaleY();
+    }
+
+    private static float findArtworkTop(Bitmap icon) {
+        if (icon == null || icon.isRecycled() || icon.getConfig() == Bitmap.Config.HARDWARE) return -1f;
+        int width = icon.getWidth();
+        int height = icon.getHeight();
+        int step = width / 44;
+        for (int y = 0; y < height / 2; y++) {
+            int opaque = 0;
+            for (int dx = -2; dx <= 2; dx++) {
+                if ((icon.getPixel(width / 2 + dx * step, y) >>> 24) >= 176) opaque++;
+            }
+            // Reject tiny detached highlights and let both talons make contact.
+            if (opaque >= 3) return (y + height * 0.012f) / height;
+        }
+        return -1f;
     }
 
     public void pause() {
@@ -456,7 +502,8 @@ public class FocusOverlayView extends View {
         }
 
         boolean visibleTarget = hasVisibleTarget();
-        boolean mascotActive = driver != null && driver.isElevatedAboveDock(effectId);
+        boolean mascotActive = driver != null
+                && (driver.isElevatedAboveDock(effectId) || driver.tracksIconPerch(effectId));
         boolean measuredTarget = false;
 
         if (visibleTarget) {
@@ -473,6 +520,15 @@ public class FocusOverlayView extends View {
                 float baseR = Math.min(emblem.getWidth(), emblem.getHeight()) * 0.45f;
                 float scale = driver != null ? driver.getTechniqueScale(effectId) : 1.0f;
                 targetR = baseR * scale;
+                if (driver != null && driver.tracksIconPerch(effectId)) {
+                    targetCy = perchY(emblem, top);
+                    float ceiling = Float.NEGATIVE_INFINITY;
+                    if (flightCeilingView != null && flightCeilingView.isShown()) {
+                        flightCeilingView.getLocationInWindow(ceilingLoc);
+                        ceiling = ceilingLoc[1] - overlayLoc[1] + flightCeilingView.getHeight() + 2f;
+                    }
+                    driver.setFlightCeiling(ceiling);
+                }
                 measuredTarget = true;
             }
         }
