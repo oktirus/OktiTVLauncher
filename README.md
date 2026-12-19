@@ -49,6 +49,29 @@
 
 Потрібен телевізор або приставка з **Android TV чи Google TV на Android 8.0 або новішому**. Базова тема входить до APK. Інші теми можна завантажити після запуску.
 
+<a name="ai-install"></a>
+
+### Спосіб 1. З ШІ на комп’ютері
+
+1. Під’єднай телевізор і комп’ютер до однієї домашньої мережі. На телевізорі ввімкни бездротове налагодження в параметрах розробника й запиши модель, IP-адресу та порт, якщо його показано.
+2. На комп’ютері відкрий Google Antigravity (підійде безкоштовний тариф), Codex або Claude Code у застосунку чи терміналі. Скопіюй промпт нижче. Підтвердь підключення пультом, коли телевізор покаже запит.
+3. Після запуску Okti TV обери його домашнім екраном, якщо Android запропонує вибір. Відкрий інший застосунок і натисни **Home** на пульті. Вимкнення штатного лаунчера погоджуй окремо. Після остаточної перевірки вимкни налагодження.
+
+Промпт для агента англійською
+
+```text
+Ask for the TV model and address, then connect over ADB using
+https://github.com/Gathin23/cleanyourtv. Clean up apps only on request and with
+package-by-package approval. Download the latest stable Okti TV APK from
+https://github.com/oktirus/OktiTVLauncher/releases/latest, verify its SHA-256 against
+update.json, then install or update it without clearing data. Launch Okti TV and verify
+the installed version. Set it as the default Home app through Android settings.
+Ask the user to test the Home button from another app. If the TV blocks the Home setting,
+offer Okti TV’s Home redirect and keep the stock launcher enabled. Otherwise, disable the
+stock launcher only after the user explicitly approves the exact package and you confirm
+you can re-enable it over ADB. Test Home again and restore the stock launcher if it fails.
+```
+
 ### Відеоінструкції
 
 Обери, як тобі зручніше встановити Okti TV. Кожен ролик охоплює також налаштування **Home**, вибір теми й перевірку оновлень.
@@ -64,14 +87,14 @@
 
 У ролику про ADB додатково показано вимкнення штатного лаунчера Google TV. Для звичайного встановлення цей крок можна пропустити й налаштувати [кнопку Home](#home) через меню Okti TV.
 
-### Спосіб 1. Прямо з телевізора
+### Спосіб 2. Прямо з телевізора
 
 1. У браузері на телевізорі відкрий [останній реліз Okti TV](https://github.com/oktirus/OktiTVLauncher/releases/latest).
 2. У розділі **Assets** вибери файл із розширенням **.apk**.
 3. Відкрий завантажений файл. Якщо Android запитає дозвіл на встановлення з цього джерела, надай його браузеру й повернися до інсталятора.
 4. Натисни **Встановити → Відкрити**. Після інсталяції дозвіл для браузера можна вимкнути.
 
-### Спосіб 2. З USB-накопичувача або телефона
+### Спосіб 3. З USB-накопичувача або телефона
 
 Завантаж [APK для телевізора](https://github.com/oktirus/OktiTVLauncher/releases/latest) на комп’ютер або телефон.
 
@@ -81,7 +104,7 @@
 Підтвердь встановлення в Android і запусти **Okti TV** зі списку застосунків.
 
 <details>
-<summary><strong>Спосіб 3. Через ADB з комп’ютера</strong></summary>
+<summary><strong>Спосіб 4. Через ADB з комп’ютера</strong></summary>
 
 Завантаж [Android SDK Platform Tools](https://developer.android.com/tools/releases/platform-tools) і [Okti TV 1.4.4](https://github.com/oktirus/OktiTVLauncher/releases/download/v1.4.4/OktiTV-1.4.4-debug.apk). Поклади APK у теку `platform-tools` і відкрий у ній PowerShell.
 
@@ -99,7 +122,7 @@
 .\adb.exe -s 192.168.1.50:5555 shell am start -n ua.oktirus.tv.okti/.MainActivity
 ```
 
-Після встановлення вимкни налагодження на телевізорі.
+Після запуску [налаштуй і перевір кнопку Home](#home), якщо хочеш відкривати Okti TV цією кнопкою. Потім вимкни налагодження на телевізорі.
 
 </details>
 
@@ -111,9 +134,11 @@
 2. Якщо Android пропонує вибрати домашній екран, обери **Okti TV** та підтвердь вибір для постійного використання.
 3. Відкрий інший застосунок і натисни **Home** на пульті.
 
-**Якщо відкривається Google TV**, повернися в Okti TV через список застосунків. У розділі **Телевізор і HOME** вибери **Okti TV після Home** й увімкни однойменну службу в системному меню **Спеціальні можливості**. Вона повертає тебе в Okti TV, коли з’являється домашній екран Google TV. Під час переходу його може бути коротко видно.
+**Якщо відкривається Google TV**, залиш штатний лаунчер активним і повернися в Okti TV через список застосунків. У розділі **Телевізор і HOME** вибери **Okti TV після Home** й увімкни однойменну службу в системному меню **Спеціальні можливості**. Вона повертає тебе в Okti TV, коли з’являється домашній екран Google TV. Під час переходу його може бути коротко видно.
 
-Щоб повернути штатний екран, вимкни службу й обери попередній лаунчер у системних налаштуваннях домашнього екрана, якщо змінював його.
+Якщо Android дозволив призначити Okti TV домашнім екраном, штатний лаунчер можна залишити активним. Якщо вирішиш його вимкнути, погодь з агентом точний пакет, переконайся, що його можна знову ввімкнути через ADB, і повтори перевірку **Home** перед вимкненням налагодження.
+
+Щоб повернути штатний екран, знову ввімкни його через ADB, якщо вимикав. Вимкни службу **Okti TV після Home**, якщо вмикав її, й обери штатний лаунчер у системних налаштуваннях домашнього екрана.
 
 <a name="themes"></a>
 
