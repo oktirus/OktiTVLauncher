@@ -6,7 +6,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/oktirus/OktiTVLauncher/releases/download/v1.4.4/OktiTV-1.4.4-debug.apk"><strong>Завантажити APK 1.4.4</strong></a>
+  <a href="https://oktitv.oktirus.site/"><strong>Сайт Okti TV</strong></a>
+  · <a href="https://github.com/oktirus/OktiTVLauncher/releases/download/v1.4.4/OktiTV-1.4.4-debug.apk"><strong>Завантажити APK 1.4.4</strong></a>
   · <a href="https://github.com/oktirus/OktiTVLauncher/releases/latest">Останній реліз</a>
   · <a href="#install">Встановлення</a>
   · <a href="#home">Кнопка Home</a>
@@ -59,7 +60,7 @@
 | Телефон через Wi-Fi | [▶ Дивитися · 2:05](https://raw.githubusercontent.com/oktirus/OktiTVLauncher/main/docs/media/install-phone.mp4) | [SRT](docs/media/install-phone.srt) |
 | Комп’ютер через ADB | [▶ Дивитися · 2:16](https://raw.githubusercontent.com/oktirus/OktiTVLauncher/main/docs/media/install-adb.mp4) | [SRT](docs/media/install-adb.srt) |
 
-У відео показано коротку адресу `oktirus.site/tv`, яка веде на версію 1.4.2. Щоб одразу встановити актуальну версію, завантаж APK з [останнього релізу на GitHub](https://github.com/oktirus/OktiTVLauncher/releases/latest).
+Коротка адреса з відео [oktirus.site/tv](https://oktirus.site/tv) завантажує APK останнього стабільного релізу. Повна інструкція доступна на [сайті Okti TV](https://oktitv.oktirus.site/#install).
 
 У ролику про ADB додатково показано вимкнення штатного лаунчера Google TV. Для звичайного встановлення цей крок можна пропустити й налаштувати [кнопку Home](#home) через меню Okti TV.
 
