@@ -30,6 +30,7 @@ public class OutlinedGlyphButton extends LinearLayout {
     private boolean isBorderless = false;
     private boolean badgeVisible = false;
     private float cornerRadius;
+    private int iconColor;
 
     public OutlinedGlyphButton(Context context) {
         this(context, null);
@@ -62,7 +63,8 @@ public class OutlinedGlyphButton extends LinearLayout {
         setPadding(padH, padV, padH, padV);
 
         iconView = new GlyphIconView(context);
-        iconView.setIconColor(pal.paper);
+        iconColor = pal.paper;
+        iconView.setIconColor(iconColor);
         int iconSize = ActiveTheme.dp(context, 16);
         addView(iconView, new LayoutParams(iconSize, iconSize));
 
@@ -91,7 +93,7 @@ public class OutlinedGlyphButton extends LinearLayout {
     @Override
     protected void onFocusChanged(boolean gainFocus, int direction, android.graphics.Rect previouslyFocusedRect) {
         super.onFocusChanged(gainFocus, direction, previouslyFocusedRect);
-        iconView.setIconColor(gainFocus ? ActiveTheme.current().palette().gold : ActiveTheme.current().palette().paper);
+        iconView.setIconColor(gainFocus ? ActiveTheme.current().palette().gold : iconColor);
         invalidate();
     }
 
@@ -112,6 +114,12 @@ public class OutlinedGlyphButton extends LinearLayout {
 
     public void setGlyph(GlyphIconView.Glyph glyph) {
         iconView.setGlyph(glyph);
+    }
+
+    /** Icon color while the button is not focused. */
+    public void setIconColor(int color) {
+        iconColor = color;
+        if (!isFocused()) iconView.setIconColor(color);
     }
 
     public void setText(String text) {
@@ -158,7 +166,8 @@ public class OutlinedGlyphButton extends LinearLayout {
         borderRect.set(stroke, stroke, getWidth() - stroke, getHeight() - stroke);
         float r = isPill ? (getHeight() / 2f) : cornerRadius;
 
-        int normalBg = Color.argb(122, Color.red(pal.panelEnd), Color.green(pal.panelEnd), Color.blue(pal.panelEnd));
+        // Pills lie on the bright side of the wallpaper, so their labels need a denser backing.
+        int normalBg = Color.argb(isPill ? 176 : 122, Color.red(pal.panelEnd), Color.green(pal.panelEnd), Color.blue(pal.panelEnd));
         int focusedBg = Color.argb(196, Color.red(pal.buttonFocus), Color.green(pal.buttonFocus), Color.blue(pal.buttonFocus));
         int normalBorder = Color.argb(95, Color.red(pal.accent), Color.green(pal.accent), Color.blue(pal.accent));
         int focusedBorder = pal.accent;

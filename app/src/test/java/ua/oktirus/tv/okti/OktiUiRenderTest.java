@@ -466,6 +466,7 @@ public class OktiUiRenderTest {
                 saveViewPng(root, 1280, 720, "okti-theme-" + themeId + "-settings-1280x720.png");
                 menus.put(themeId, settingsMenu(field(activity, "settingsPanel")));
                 activity.onBackPressed();
+                assertHomeCopy(activity, root, 960, 540);
 
                 // Open Unified Runner for this theme and flush its bitmap loader
                 java.lang.reflect.Method openRunner = MainActivity.class.getDeclaredMethod("openRunnerGame");
@@ -485,6 +486,50 @@ public class OktiUiRenderTest {
             // Naruto may append its own rows, but the shared ones keep their places.
             assertEquals(christmas.get(0).get(i - 1), christmas.get(i), naruto.get(i).subList(0, christmas.get(i).size()));
         }
+    }
+
+    /** No wallpaper or effect moves the title or the dock heading, and the quote stands midway between them. */
+    private static void assertHomeCopy(MainActivity activity, View root, int w, int h) throws Exception {
+        var applyScene = MainActivity.class.getDeclaredMethod("applyScene", ua.oktirus.tv.okti.model.Scene.class);
+        var applyEffect = MainActivity.class.getDeclaredMethod("applyTechnique", ua.oktirus.tv.okti.model.Technique.class);
+        applyScene.setAccessible(true);
+        applyEffect.setAccessible(true);
+        Set<List<Integer>> places = new HashSet<>();
+        for (var scene : CatalogData.getScenes()) {
+            applyScene.invoke(activity, scene);
+            places.add(titleAndHeadingTops(activity, root, w, h, scene.getId()));
+        }
+        for (var effect : CatalogData.getTechniques()) {
+            applyEffect.invoke(activity, effect);
+            places.add(titleAndHeadingTops(activity, root, w, h, effect.getId()));
+        }
+        assertEquals("Title and dock heading tops " + places, 1, places.size());
+    }
+
+    private static List<Integer> titleAndHeadingTops(MainActivity activity, View root, int w, int h, String id)
+            throws Exception {
+        root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+        root.layout(0, 0, w, h);
+        View author = field(activity, "heroAuthorView");
+        ArrayList<View> heading = new ArrayList<>();
+        root.findViewsWithText(heading, ua.oktirus.tv.okti.theme.ActiveTheme.current().strings().dockTitle,
+                View.FIND_VIEWS_WITH_TEXT);
+        android.graphics.Rect title = boundsIn(root, field(activity, "heroTitleView"));
+        android.graphics.Rect quote = boundsIn(root, field(activity, "heroQuoteView"));
+        if (author.getVisibility() == View.VISIBLE) quote.union(boundsIn(root, author));
+        android.graphics.Rect dockTitle = boundsIn(root, (View) heading.get(0).getParent());
+        assertEquals(id + ": the quote belongs under the title", title.left, quote.left);
+        assertTrue(id + ": the quote overlaps the title " + title + quote, quote.top >= title.bottom);
+        assertEquals(id + ": space around the quote", quote.top - title.bottom, dockTitle.top - quote.bottom, 1);
+        assertEquals(id + ": space above the apps", boundsIn(root, field(activity, "dockView")).top, dockTitle.bottom);
+        return List.of(title.top, dockTitle.top);
+    }
+
+    private static android.graphics.Rect boundsIn(View root, View view) {
+        android.graphics.Rect bounds = new android.graphics.Rect(0, 0, view.getWidth(), view.getHeight());
+        ((android.view.ViewGroup) root).offsetDescendantRectToMyCoords(view, bounds);
+        return bounds;
     }
 
     /** Group names, then the row names of every group. Leaves the main page open. */
@@ -789,6 +834,7 @@ public class OktiUiRenderTest {
             flushExecutor(activity, "dockView", "iconExecutor");
             flushExecutor(activity, "backgroundView", "decodeExecutor");
             saveViewPng(root, 800, 450, "okti-home-compact-800x450.png");
+            assertHomeCopy(activity, root, 640, 360);
         } finally {
             controller.pause().stop().destroy();
         }

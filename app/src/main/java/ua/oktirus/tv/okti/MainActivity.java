@@ -51,7 +51,6 @@ import ua.oktirus.tv.okti.theme.ThemeManager;
 import ua.oktirus.tv.okti.theme.ThemePalette;
 import ua.oktirus.tv.okti.updates.UpdateController;
 import ua.oktirus.tv.okti.views.DockView;
-import ua.oktirus.tv.okti.views.EffectShortcutButton;
 import ua.oktirus.tv.okti.views.FocusOverlayView;
 import ua.oktirus.tv.okti.views.GlyphIconView;
 import ua.oktirus.tv.okti.views.HeroTitleView;
@@ -107,11 +106,11 @@ public class MainActivity extends Activity {
     private OutlinedGlyphButton gameButton;
     private OutlinedGlyphButton settingsButton;
     private HeroTitleView heroTitleView;
-    private LinearLayout wideQuote;
     private TextView heroQuoteView;
     private TextView heroAuthorView;
     private OutlinedGlyphButton sceneChoiceBtn;
-    private EffectShortcutButton effectShortcutButton;
+    private OutlinedGlyphButton effectShortcutButton;
+    private OutlinedGlyphButton libraryButton;
     private DockView dockView;
     private boolean compactHome;
     private boolean pendingHomeResize;
@@ -265,9 +264,10 @@ public class MainActivity extends Activity {
         homeShell.setPadding(padH, padTop, padH, padBottom);
 
         homeShell.addView(createTopBar(compact));
-        homeShell.addView(createHeroSection(compact), new LinearLayout.LayoutParams(
+        homeShell.addView(createMiddleSection(compact), new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.0f));
-        homeShell.addView(createAppSection(compact));
+        homeShell.addView(createDock(), new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         homeShell.addView(createFooter(compact));
 
         rootContainer.addView(homeShell, new FrameLayout.LayoutParams(
@@ -512,44 +512,44 @@ public class MainActivity extends Activity {
         return bar;
     }
 
-    private LinearLayout createHeroSection(boolean compact) {
-        ActiveTheme theme = ActiveTheme.current();
-        ThemePalette pal = theme.palette();
-
-        String style = theme.descriptor().glyphStyle;
-        boolean hogwarts = "hogwarts".equals(style);
-        boolean split = compact && hogwarts;
-        LinearLayout hero = new LinearLayout(this);
-        hero.setOrientation(split ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
-        hero.setGravity(split ? Gravity.CENTER_VERTICAL : Gravity.BOTTOM);
-        hero.setPadding(0, 0, 0, dp(compact ? 4 : 8));
-
-        LinearLayout copy = new LinearLayout(this);
+    /** Title, quote and dock heading on the left, the navigation menu on the right. */
+    private LinearLayout createMiddleSection(boolean compact) {
+        LinearLayout copy = new LinearLayout(this) {
+            // Spare height goes around the quote, so no wallpaper or effect moves the title or the heading.
+            @Override
+            protected void onLayout(boolean changed, int l, int t, int r, int b) {
+                super.onLayout(changed, l, t, r, b);
+                View quote = getChildAt(1), heading = getChildAt(2);
+                int spare = getHeight() - heading.getBottom();
+                quote.offsetTopAndBottom(spare / 2);
+                heading.offsetTopAndBottom(spare);
+            }
+        };
         copy.setOrientation(LinearLayout.VERTICAL);
-        hero.addView(copy, split
-                ? new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.39f)
-                : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-
         heroTitleView = new HeroTitleView(this);
         heroTitleView.setCompact(compact);
+        // The weight lets the title shrink when the rest needs its height.
         copy.addView(heroTitleView, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        copy.addView(createQuote(compact));
+        copy.addView(createDockHeading(compact));
 
-        wideQuote = null;
-        LinearLayout quoteColumn = copy;
-        if (hogwarts && !compact) {
-            wideQuote = new LinearLayout(this);
-            wideQuote.setOrientation(LinearLayout.VERTICAL);
-            copy.addView(wideQuote, new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-            quoteColumn = wideQuote;
-        }
-        if (split) {
-            quoteColumn = new LinearLayout(this);
-            quoteColumn.setOrientation(LinearLayout.VERTICAL);
-            quoteColumn.setPadding(dp(12), 0, 0, 0);
-            hero.addView(quoteColumn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.61f));
-        }
+        LinearLayout middle = new LinearLayout(this);
+        middle.setOrientation(LinearLayout.HORIZONTAL);
+        middle.setGravity(Gravity.BOTTOM);
+        middle.setBaselineAligned(false);
+        middle.addView(copy, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+        middle.addView(createNavigationMenu(compact));
+        return middle;
+    }
+
+    private LinearLayout createQuote(boolean compact) {
+        ActiveTheme theme = ActiveTheme.current();
+        ThemePalette pal = theme.palette();
+        String style = theme.descriptor().glyphStyle;
+        boolean hogwarts = "hogwarts".equals(style);
+        LinearLayout block = new LinearLayout(this);
+        block.setOrientation(LinearLayout.VERTICAL);
         boolean naruto = "naruto".equals(style);
 
         heroQuoteView = new TextView(this);
@@ -562,7 +562,7 @@ public class MainActivity extends Activity {
         }
         heroQuoteView.setShadowLayer(8f, 0f, 2f, 0xaa000000);
         heroQuoteView.setPadding(0, dp(4), 0, 0);
-        quoteColumn.addView(heroQuoteView, new LinearLayout.LayoutParams(
+        block.addView(heroQuoteView, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         heroAuthorView = new TextView(this);
@@ -570,44 +570,68 @@ public class MainActivity extends Activity {
         heroAuthorView.setTextSize(TypedValue.COMPLEX_UNIT_SP, compact ? 10.5f : 12f);
         heroAuthorView.setTypeface(theme.getUiBold());
         heroAuthorView.setShadowLayer(6f, 0f, 1f, 0x99000000);
-        heroAuthorView.setPadding(0, dp(split ? 1 : 2), 0, dp(split ? 2 : compact ? 6 : 10));
-        quoteColumn.addView(heroAuthorView, new LinearLayout.LayoutParams(
+        heroAuthorView.setPadding(0, dp(2), 0, dp(10));
+        block.addView(heroAuthorView, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
+        return block;
+    }
+
+    /** Wallpapers, focus effect and the full library, one above another. */
+    private LinearLayout createNavigationMenu(boolean compact) {
+        ActiveTheme theme = ActiveTheme.current();
+        LinearLayout menu = new LinearLayout(this);
+        menu.setOrientation(LinearLayout.VERTICAL);
+        // Keeps the last item level with the dock heading.
+        menu.setPaddingRelative(dp(16), 0, 0, dp(compact ? 4 : 9));
+
         sceneChoiceBtn = new OutlinedGlyphButton(this);
-        int pillH = dp(split ? 7 : 10), pillV = dp(split ? 3 : 6);
-        sceneChoiceBtn.setPadding(pillH, pillV, pillH, pillV);
-        sceneChoiceBtn.setPill(true);
         sceneChoiceBtn.setGlyph(GlyphIconView.Glyph.SCENES);
         sceneChoiceBtn.setContentDescription(theme.strings().scenesTitle);
         sceneChoiceBtn.setOnClickListener(v -> {
             audioController.playUiSound();
             openScenesPanel();
         });
-        copy.addView(sceneChoiceBtn, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        return hero;
+        effectShortcutButton = new OutlinedGlyphButton(this);
+        effectShortcutButton.setGlyph(GlyphIconView.Glyph.EFFECTS);
+        effectShortcutButton.setContentDescription(theme.strings().effectsTitle);
+        effectShortcutButton.setOnClickListener(v -> {
+            audioController.playUiSound();
+            openEffectsPanel();
+        });
+
+        libraryButton = new OutlinedGlyphButton(this);
+        libraryButton.configure(GlyphIconView.Glyph.LIBRARY, theme.strings().archiveLabel);
+        libraryButton.setOnClickListener(v -> {
+            audioController.playUiSound();
+            openLibraryPanel();
+        });
+
+        int padH = dp(compact ? 7 : 10), padV = dp(compact ? 3 : 6);
+        for (OutlinedGlyphButton item : new OutlinedGlyphButton[]{sceneChoiceBtn, effectShortcutButton, libraryButton}) {
+            item.setPill(true);
+            item.setPadding(padH, padV, padH, padV);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (menu.getChildCount() > 0) lp.topMargin = dp(compact ? 4 : 6);
+            menu.addView(item, lp);
+        }
+        return menu;
     }
 
-    private LinearLayout createAppSection(boolean compact) {
+    private LinearLayout createDockHeading(boolean compact) {
         ActiveTheme theme = ActiveTheme.current();
         ThemePalette pal = theme.palette();
         String style = theme.descriptor().glyphStyle;
 
-        LinearLayout section = new LinearLayout(this);
-        section.setOrientation(LinearLayout.VERTICAL);
-        section.setClipChildren(false);
-        section.setClipToPadding(false);
-
         LinearLayout heading = new LinearLayout(this);
         heading.setOrientation(LinearLayout.HORIZONTAL);
         heading.setGravity(Gravity.CENTER_VERTICAL);
-        int labelStart = sceneChoiceBtn.getPaddingStart() + dp(16) + dp(8);
+        heading.setPaddingRelative(0, 0, 0, dp(compact ? 4 : 13));
 
         // Exact 1:1 original seal alignment per world
         if ("naruto".equals(style)) {
-            heading.setPaddingRelative(dp(9), 0, 0, dp(4));
             int sealW = dp(18);
             int sealH = dp(20);
 
@@ -624,10 +648,9 @@ public class MainActivity extends Activity {
             sealBg.setCornerRadius(dp(3));
             sealBadge.setBackground(sealBg);
             LinearLayout.LayoutParams sealLp = new LinearLayout.LayoutParams(sealW, sealH);
-            sealLp.setMarginEnd(labelStart - heading.getPaddingStart() - sealW);
+            sealLp.setMarginEnd(dp(8));
             heading.addView(sealBadge, sealLp);
         } else if ("ghibli".equals(style)) {
-            heading.setPaddingRelative(dp(9), 0, 0, dp(4));
             int sealSize = dp(18);
 
             FrameLayout sealWrap = new FrameLayout(this);
@@ -642,25 +665,15 @@ public class MainActivity extends Activity {
             sealIcon.setIconColor(pal.accent);
             sealWrap.addView(sealIcon, new FrameLayout.LayoutParams(dp(12), dp(12), Gravity.CENTER));
             LinearLayout.LayoutParams sealLp = new LinearLayout.LayoutParams(sealSize, sealSize);
-            sealLp.setMarginEnd(labelStart - heading.getPaddingStart() - sealSize);
+            sealLp.setMarginEnd(dp(8));
             heading.addView(sealWrap, sealLp);
-        } else if (compact && "hogwarts".equals(style)) {
-            heading.setPaddingRelative(dp(4), dp(4), 0, dp(4));
+        } else {
             int sealSize = dp(18);
             GlyphIconView sealIcon = new GlyphIconView(this);
             sealIcon.setGlyph(GlyphIconView.Glyph.SEAL);
             sealIcon.setIconColor(pal.accent);
             LinearLayout.LayoutParams sealLp = new LinearLayout.LayoutParams(sealSize, sealSize);
             sealLp.setMarginEnd(dp(8));
-            heading.addView(sealIcon, sealLp);
-        } else {
-            heading.setPaddingRelative(dp(9), 0, 0, dp(4));
-            int sealSize = dp(18);
-            GlyphIconView sealIcon = new GlyphIconView(this);
-            sealIcon.setGlyph(GlyphIconView.Glyph.SEAL);
-            sealIcon.setIconColor(pal.accent);
-            LinearLayout.LayoutParams sealLp = new LinearLayout.LayoutParams(sealSize, sealSize);
-            sealLp.setMarginEnd(labelStart - heading.getPaddingStart() - sealSize);
             heading.addView(sealIcon, sealLp);
         }
 
@@ -672,20 +685,14 @@ public class MainActivity extends Activity {
         dockHeading.setShadowLayer(6f, 0f, 1f, 0x99000000);
         heading.addView(dockHeading, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        effectShortcutButton = new EffectShortcutButton(this);
-        effectShortcutButton.setOnClickListener(v -> {
-            audioController.playUiSound();
-            openEffectsPanel();
-        });
-        heading.addView(effectShortcutButton);
+        return heading;
+    }
 
-        section.addView(heading);
-
-        // Borderless App Dock
+    /** Borderless row of favorites. */
+    private DockView createDock() {
         dockView = new DockView(this);
         dockView.setMotionEnabled(prefs.isMotionEnabled());
         dockView.setOnFocusedIconReady(focusOverlay::invalidate);
-        // The pinned library sits outside the scrolling row but shares its flight path.
         focusOverlay.setTargetGroup(dockView);
         dockView.setListener(new DockView.OnDockInteractionListener() {
             @Override
@@ -703,24 +710,16 @@ public class MainActivity extends Activity {
             }
 
             @Override
-            public void onArchiveSelected() {
-                resetIdleTimer();
-                audioController.playUiSound();
-                openLibraryPanel();
-            }
-
-            @Override
             public void onCardFocused(View cardView, String packageId, boolean userInitiated) {
                 lastFocusedPackageId = packageId;
+                // The way back from the menu ends on the card the user left.
+                libraryButton.setNextFocusDownId(cardView.getId());
                 resetIdleTimer();
                 if (userInitiated) audioController.playFocusSound();
                 updateFocusOverlayForView(cardView);
             }
         });
-        section.addView(dockView, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        return section;
+        return dockView;
     }
 
     private LinearLayout createFooter(boolean compact) {
@@ -735,7 +734,7 @@ public class MainActivity extends Activity {
 
         TextView guide = new TextView(this);
         String library = theme.strings().archiveLabel.toLowerCase(java.util.Locale.ROOT);
-        guide.setText("↔ обрати  |  ↓ " + library + "  |  OK відкрити  |  "
+        guide.setText("↔ обрати  |  ↑ " + library + "  |  OK відкрити  |  "
                 + (hogwarts ? "Затиснути OK — дії  |  " : "") + "☰ налаштування");
         guide.setTextColor(hogwarts ? pal.paper : pal.muted);
         guide.setTextSize(TypedValue.COMPLEX_UNIT_SP, compact ? 9 : 10);
@@ -764,54 +763,31 @@ public class MainActivity extends Activity {
     }
 
     private void wireSpatialNavigation() {
-        View firstCard = dockView != null ? dockView.getFirstPreferredFocusTarget() : null;
-        View archiveCard = dockView != null ? dockView.getArchiveCard() : null;
-        if (sceneChoiceBtn != null && sceneChoiceBtn.getId() == View.NO_ID) sceneChoiceBtn.setId(View.generateViewId());
-        if (gameButton != null && gameButton.getId() == View.NO_ID) gameButton.setId(View.generateViewId());
-        if (settingsButton != null && settingsButton.getId() == View.NO_ID) settingsButton.setId(View.generateViewId());
-        if (effectShortcutButton != null && effectShortcutButton.getId() == View.NO_ID) effectShortcutButton.setId(View.generateViewId());
-        if (firstCard != null && firstCard.getId() == View.NO_ID) firstCard.setId(View.generateViewId());
-        if (archiveCard != null && archiveCard.getId() == View.NO_ID) archiveCard.setId(View.generateViewId());
-
-        if (sceneChoiceBtn != null) {
-            sceneChoiceBtn.setNextFocusLeftId(sceneChoiceBtn.getId());
-            if (firstCard != null) {
-                sceneChoiceBtn.setNextFocusDownId(firstCard.getId());
-            }
-            if (gameButton != null) {
-                sceneChoiceBtn.setNextFocusUpId(gameButton.getId());
-                gameButton.setNextFocusLeftId(sceneChoiceBtn.getId());
-            }
-            if (effectShortcutButton != null) {
-                sceneChoiceBtn.setNextFocusRightId(effectShortcutButton.getId());
-                effectShortcutButton.setNextFocusLeftId(sceneChoiceBtn.getId());
-                effectShortcutButton.setNextFocusRightId(effectShortcutButton.getId());
-                View rightDownTarget = archiveCard != null ? archiveCard : firstCard;
-                if (rightDownTarget != null) effectShortcutButton.setNextFocusDownId(rightDownTarget.getId());
-                if (settingsButton != null) effectShortcutButton.setNextFocusUpId(settingsButton.getId());
-            }
+        // The right-hand menu from top to bottom. UP from any card enters it at the library.
+        View[] column = {settingsButton, sceneChoiceBtn, effectShortcutButton, libraryButton};
+        for (View item : column) if (item.getId() == View.NO_ID) item.setId(View.generateViewId());
+        if (gameButton.getId() == View.NO_ID) gameButton.setId(View.generateViewId());
+        for (int i = 0; i < column.length; i++) {
+            View item = column[i];
+            item.setNextFocusUpId(column[Math.max(0, i - 1)].getId());
+            item.setNextFocusDownId(column[Math.min(column.length - 1, i + 1)].getId());
+            item.setNextFocusLeftId(item.getId());
+            item.setNextFocusRightId(item.getId());
         }
-        if (dockView != null && sceneChoiceBtn != null && effectShortcutButton != null) {
-            dockView.wireUpNavigation(sceneChoiceBtn.getId(), effectShortcutButton.getId());
-        }
-        if (gameButton != null && settingsButton != null) {
-            gameButton.setNextFocusUpId(gameButton.getId());
-            gameButton.setNextFocusRightId(settingsButton.getId());
-            settingsButton.setNextFocusLeftId(gameButton.getId());
-            settingsButton.setNextFocusRightId(settingsButton.getId());
-            settingsButton.setNextFocusUpId(settingsButton.getId());
-            if (effectShortcutButton != null) {
-                gameButton.setNextFocusDownId(effectShortcutButton.getId());
-                settingsButton.setNextFocusDownId(effectShortcutButton.getId());
-            }
-        }
-        if (homeBrandButton != null && sceneChoiceBtn != null && gameButton != null) {
-            sceneChoiceBtn.setNextFocusUpId(homeBrandButton.getId());
-            homeBrandButton.setNextFocusDownId(sceneChoiceBtn.getId());
+        settingsButton.setNextFocusLeftId(gameButton.getId());
+        gameButton.setNextFocusUpId(gameButton.getId());
+        gameButton.setNextFocusLeftId(homeBrandButton != null ? homeBrandButton.getId() : gameButton.getId());
+        gameButton.setNextFocusRightId(settingsButton.getId());
+        gameButton.setNextFocusDownId(sceneChoiceBtn.getId());
+        if (homeBrandButton != null) {
             homeBrandButton.setNextFocusRightId(gameButton.getId());
-            gameButton.setNextFocusLeftId(homeBrandButton.getId());
-            effectShortcutButton.setNextFocusUpId(gameButton.getId());
+            homeBrandButton.setNextFocusDownId(sceneChoiceBtn.getId());
         }
+
+        dockView.wireUpNavigation(libraryButton.getId());
+        View card = dockView.getCardForPackage(lastFocusedPackageId);
+        if (card == null) card = dockView.getFirstPreferredFocusTarget();
+        if (card != null) libraryButton.setNextFocusDownId(card.getId());
     }
 
     private void bindInitialState() {
@@ -878,12 +854,13 @@ public class MainActivity extends Activity {
         if (target == null) {
             target = dockView.getFirstPreferredFocusTarget();
         }
-        if (target != null) {
-            if (coldHomePendingFocus) target.requestFocusFromTouch();
-            if (target.requestFocus()) {
-                coldHomePendingFocus = false;
-                updateFocusOverlayForView(target);
-            }
+        boolean emptyDock = target == null;
+        if (emptyDock) target = libraryButton;
+        if (coldHomePendingFocus) target.requestFocusFromTouch();
+        if (target.requestFocus()) {
+            // Without cards the menu only holds focus until the real inventory arrives.
+            coldHomePendingFocus = emptyDock && !initialInventoryLoaded;
+            if (!emptyDock) updateFocusOverlayForView(target);
         }
     }
 
@@ -930,36 +907,9 @@ public class MainActivity extends Activity {
             focusOverlay.trimMemoryToCurrentEffect();
         }
         syncFocusOverlayZOrder(tech.getId());
-        boolean owl = "owl_post".equals(tech.getId());
-        dockView.setPerchedOwl(owl);
-        LinearLayout.LayoutParams dock = (LinearLayout.LayoutParams) dockView.getLayoutParams();
-        int clearance = owl && "hogwarts".equals(ActiveTheme.current().descriptor().glyphStyle)
-                ? dp(compactHome ? 44 : 70) : 0;
-        if (wideQuote != null) arrangeOwlQuote(owl);
-        if (dock.topMargin != clearance) {
-            dock.topMargin = clearance;
-            dockView.setLayoutParams(dock);
-        }
-        effectShortcutButton.setTechnique(tech.getName(), tech.getAccentColor());
-    }
-
-    // Move only the quote, preserving focus and the existing scene button when switching spells.
-    private void arrangeOwlQuote(boolean besideTitle) {
-        LinearLayout copy = (LinearLayout) heroTitleView.getParent();
-        LinearLayout hero = (LinearLayout) copy.getParent();
-        if ((wideQuote.getParent() == hero) == besideTitle) return;
-        ((LinearLayout) wideQuote.getParent()).removeView(wideQuote);
-        hero.setOrientation(besideTitle ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
-        hero.setGravity(besideTitle ? Gravity.CENTER_VERTICAL : Gravity.BOTTOM);
-        int wrap = ViewGroup.LayoutParams.WRAP_CONTENT;
-        int fill = ViewGroup.LayoutParams.MATCH_PARENT;
-        if (besideTitle) {
-            copy.setLayoutParams(new LinearLayout.LayoutParams(0, fill, 0.46f));
-            hero.addView(wideQuote, new LinearLayout.LayoutParams(0, wrap, 0.54f));
-        } else {
-            copy.setLayoutParams(new LinearLayout.LayoutParams(fill, fill));
-            copy.addView(wideQuote, 1, new LinearLayout.LayoutParams(wrap, wrap));
-        }
+        dockView.setPerchedOwl("owl_post".equals(tech.getId()));
+        effectShortcutButton.setText(tech.getName());
+        effectShortcutButton.setIconColor(tech.getAccentColor());
     }
 
     private boolean isEffectsPanelOpen() {
@@ -987,8 +937,8 @@ public class MainActivity extends Activity {
         int rot = prefs.getRotationSeconds();
         if (rot <= 0) return;
         List<Scene> scenes = CatalogData.getScenes();
-        if (scenes.size() > 1 && (!isNarutoTheme()
-                || (!isAnyPanelVisible() && ambientOverlay.getVisibility() != View.VISIBLE))) {
+        if (scenes.size() > 1 && !isAnyPanelVisible()
+                && (!isNarutoTheme() || ambientOverlay.getVisibility() != View.VISIBLE)) {
             String cur = prefs.getScene();
             int idx = 0;
             for (int i = 0; i < scenes.size(); i++) {
@@ -1078,7 +1028,8 @@ public class MainActivity extends Activity {
     private void closeAllPanels(boolean offerUpdate) {
         libraryContextPackage = null;
         boolean wasEffectsOpen = isEffectsPanelOpen();
-        View opener = wasEffectsOpen ? homePanelOpener : null;
+        View opener = wasEffectsOpen || isPanelOpen(scenesPanel) || isPanelOpen(libraryPanel) || isPanelOpen(orderPanel)
+                ? homePanelOpener : null;
         homePanelOpener = null;
         settingsEffectsOpener = null;
         boolean wasStoreOpen = isPanelOpen(themeStorePanel);
@@ -1160,14 +1111,40 @@ public class MainActivity extends Activity {
     }
 
     private void launchZipImportPicker() {
-        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("application/zip");
+        Intent openDoc = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        openDoc.addCategory(Intent.CATEGORY_OPENABLE);
+        openDoc.setType("application/zip");
+        Intent target = resolveNonStubPickerIntent(openDoc);
+        if (target == null) {
+            Intent getContent = new Intent(Intent.ACTION_GET_CONTENT);
+            getContent.addCategory(Intent.CATEGORY_OPENABLE);
+            getContent.setType("application/zip");
+            target = resolveNonStubPickerIntent(getContent);
+        }
+        if (target == null) {
+            toastOverlay.show("Файловий менеджер недоступний на цьому TV.");
+            return;
+        }
         try {
-            startActivityForResult(intent, REQUEST_IMPORT_THEME_ZIP);
+            startActivityForResult(target, REQUEST_IMPORT_THEME_ZIP);
         } catch (ActivityNotFoundException | SecurityException e) {
             toastOverlay.show("Файловий менеджер недоступний на цьому TV.");
         }
+    }
+
+    private Intent resolveNonStubPickerIntent(Intent base) {
+        List<android.content.pm.ResolveInfo> handlers = getPackageManager().queryIntentActivities(base, 0);
+        if (handlers == null) return null;
+        for (android.content.pm.ResolveInfo info : handlers) {
+            if (info == null || info.activityInfo == null) continue;
+            String pkg = info.activityInfo.packageName;
+            // Android TV ships a dummy DocumentsStub that only shows "no app can perform this action".
+            if (pkg == null || "com.android.tv.frameworkpackagestubs".equals(pkg)) continue;
+            Intent explicit = new Intent(base);
+            explicit.setClassName(pkg, info.activityInfo.name);
+            return explicit;
+        }
+        return null;
     }
 
     private static final long MAX_IMPORT_ZIP_BYTES = 80L * 1024L * 1024L;
@@ -1220,6 +1197,7 @@ public class MainActivity extends Activity {
             scenesPanel.setListener(new ScenesPanel.OnSceneSelectedListener() {
                 @Override public void onSceneSelected(Scene scene) {
                     applyScene(scene);
+                    homePanelOpener = null;
                     closeAllPanels();
                     scheduleSceneRotation();
                     audioController.playUiSound();
@@ -1634,9 +1612,7 @@ public class MainActivity extends Activity {
                 return;
             }
             closeAllPanels();
-            return;
         }
-        if (homeBrandButton != null) homeBrandButton.requestFocus();
     }
 
     @Override

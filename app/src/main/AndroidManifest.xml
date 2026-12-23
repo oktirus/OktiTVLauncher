@@ -11,6 +11,8 @@
         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
         <intent><action android:name="android.settings.SETTINGS" /></intent>
         <intent><action android:name="android.settings.WIFI_SETTINGS" /></intent>
+        <intent><action android:name="android.intent.action.OPEN_DOCUMENT" /><data android:mimeType="application/zip" /></intent>
+        <intent><action android:name="android.intent.action.GET_CONTENT" /><data android:mimeType="application/zip" /></intent>
     </queries>
 
     <application

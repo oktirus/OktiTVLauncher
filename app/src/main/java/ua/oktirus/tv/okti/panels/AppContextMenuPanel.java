@@ -93,31 +93,30 @@ public class AppContextMenuPanel extends FrameLayout {
     public void bind(AppItem app, int dockPosition, int dockSize) {
         actionsBox.removeAllViews();
         if (app == null) return;
-        boolean konoha = "naruto".equals(ActiveTheme.current().descriptor().id);
         titleView.setText(app.getName());
-        subtitleView.setText(konoha && dockPosition >= 0
+        subtitleView.setText(dockPosition >= 0
                 ? "★ Головний екран (позиція " + (dockPosition + 1) + " з " + dockSize + ")"
                 : app.getDescription());
 
         firstAction = addAction("Відкрити", v -> {
             if (listener != null) listener.onOpenApp(app);
         });
-        if (konoha && dockPosition > 0) addAction("Перемістити ліворуч", v -> {
+        if (dockPosition > 0) addAction("Перемістити ліворуч", v -> {
             if (listener != null) listener.onMove(app, -1);
         });
-        if (konoha && dockPosition >= 0 && dockPosition + 1 < dockSize) addAction("Перемістити праворуч", v -> {
+        if (dockPosition >= 0 && dockPosition + 1 < dockSize) addAction("Перемістити праворуч", v -> {
             if (listener != null) listener.onMove(app, 1);
         });
         addAction(app.isPinned() ? "Прибрати з обраного" : "Додати до обраного", v -> {
             if (listener != null) listener.onTogglePin(app);
         });
-        if (!konoha || app.isPinned()) addAction("Змінити порядок обраного", v -> {
+        if (app.isPinned()) addAction("Змінити порядок обраного", v -> {
             if (listener != null) listener.onOpenOrder();
         });
-        if (konoha) addAction("Налаштування застосунку", v -> {
+        addAction("Налаштування застосунку", v -> {
             if (listener != null) listener.onAppInfo(app);
         });
-        addAction(konoha ? "Закрити меню" : "Скасувати", v -> {
+        addAction("Закрити меню", v -> {
             if (listener != null) listener.onCloseRequested();
         });
         for (int i = 0; i < actionsBox.getChildCount(); i++) {

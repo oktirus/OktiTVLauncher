@@ -20,6 +20,7 @@ public class GlyphIconView extends View {
         SETTINGS,
         SCENES,
         EFFECTS,
+        LIBRARY,
         CLOSE,
         EMBLEM,
         ARROW_UP,
@@ -113,6 +114,13 @@ public class GlyphIconView extends View {
                 else if ("ghibli".equals(style)) drawSpiritSpark(canvas);
                 else if ("hogwarts".equals(style)) drawWandStar(canvas);
                 else drawWandStar(canvas);
+                break;
+
+            case LIBRARY:
+                for (int i = 0; i < 4; i++) {
+                    float x = i % 2 == 0 ? 3.5f : 13.5f, y = i < 2 ? 3.5f : 13.5f;
+                    canvas.drawRoundRect(x, y, x + 7f, y + 7f, 1.8f, 1.8f, strokePaint);
+                }
                 break;
 
             case CLOSE:

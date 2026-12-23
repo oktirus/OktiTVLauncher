@@ -84,55 +84,47 @@ public class LibraryPanel extends FrameLayout {
         orderButton.setOnClickListener(v -> {
             if (listener != null) listener.onOrderRequested();
         });
-        if (konoha) {
-            searchInput = new EditText(context);
-            searchInput.setId(View.generateViewId());
-            searchInput.setHint(R.string.library_search_hint);
-            searchInput.setSingleLine(true);
-            searchInput.setTextSize(14);
-            searchInput.setTypeface(theme.getUi());
-            searchInput.setHintTextColor(0xff8aa2ad);
-            searchInput.setTextColor(Color.WHITE);
-            searchInput.setBackground(ActiveTheme.createRoundedBorder(0xff153340, 0x33dbbd7d,
-                    ActiveTheme.dp(context, 4), ActiveTheme.dp(context, 1)));
-            searchInput.setPadding(ActiveTheme.dp(context, 16), ActiveTheme.dp(context, 12),
-                    ActiveTheme.dp(context, 16), ActiveTheme.dp(context, 12));
-            LinearLayout.LayoutParams searchParams = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
-            searchParams.bottomMargin = ActiveTheme.dp(context, 16);
-            content.addView(searchInput, searchParams);
-            countView = new TextView(context);
-            countView.setTextColor(0xffbac8bc);
-            countView.setTextSize(12);
-            countView.setTypeface(theme.getUi());
-            toolbar.addView(countView, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
-            filterButton = createToolbarButton(context, "Лише обране");
-            filterButton.setOnClickListener(v -> {
-                pinnedOnly = !pinnedOnly;
-                filterButton.setSelected(pinnedOnly);
-                styleToolbarButton(filterButton, filterButton.hasFocus());
-                rebuild();
-            });
-            toolbar.addView(filterButton, new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, ActiveTheme.dp(context, 48)));
-            LinearLayout.LayoutParams orderParams = new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, ActiveTheme.dp(context, 32));
-            orderParams.leftMargin = ActiveTheme.dp(context, 10);
-            toolbar.addView(orderButton, orderParams);
-            toolbar.setPadding(0, 0, 0, ActiveTheme.dp(context, 16));
-            content.addView(toolbar);
+        searchInput = new EditText(context);
+        searchInput.setId(View.generateViewId());
+        searchInput.setHint(R.string.library_search_hint);
+        searchInput.setSingleLine(true);
+        searchInput.setTextSize(14);
+        searchInput.setTypeface(theme.getUi());
+        searchInput.setHintTextColor(konoha ? 0xff8aa2ad : pal.muted);
+        searchInput.setTextColor(Color.WHITE);
+        styleSearch(false);
+        searchInput.setOnFocusChangeListener((v, focused) -> styleSearch(focused));
+        searchInput.setPadding(ActiveTheme.dp(context, 16), ActiveTheme.dp(context, 12),
+                ActiveTheme.dp(context, 16), ActiveTheme.dp(context, 12));
+        LinearLayout.LayoutParams searchParams = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+        searchParams.bottomMargin = ActiveTheme.dp(context, 16);
+        content.addView(searchInput, searchParams);
+        countView = new TextView(context);
+        countView.setTextColor(konoha ? 0xffbac8bc : pal.mutedLight);
+        countView.setTextSize(12);
+        countView.setTypeface(theme.getUi());
+        toolbar.addView(countView, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+        filterButton = createToolbarButton(context, "Лише обране");
+        filterButton.setOnClickListener(v -> {
+            pinnedOnly = !pinnedOnly;
+            filterButton.setSelected(pinnedOnly);
+            styleToolbarButton(filterButton, filterButton.hasFocus());
+            rebuild();
+        });
+        toolbar.addView(filterButton, new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, ActiveTheme.dp(context, 32)));
+        LinearLayout.LayoutParams orderParams = new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, ActiveTheme.dp(context, 32));
+        orderParams.leftMargin = ActiveTheme.dp(context, 10);
+        toolbar.addView(orderButton, orderParams);
+        toolbar.setPadding(0, 0, 0, ActiveTheme.dp(context, 16));
+        content.addView(toolbar);
 
-            TextView hint = new TextView(context);
-            hint.setText(R.string.library_remote_hint);
-            hint.setTextColor(pal.mutedLight);
-            hint.setTypeface(theme.getUi());
-            hint.setTextSize(11);
-            hint.setPadding(0, 0, 0, ActiveTheme.dp(context, 10));
-            content.addView(hint);
-        } else {
-            searchInput = null;
-            filterButton = null;
-            countView = null;
-            toolbar.addView(orderButton, new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, ActiveTheme.dp(context, 32)));
-            content.addView(toolbar);
-        }
+        TextView hint = new TextView(context);
+        hint.setText(R.string.library_remote_hint);
+        hint.setTextColor(pal.mutedLight);
+        hint.setTypeface(theme.getUi());
+        hint.setTextSize(11);
+        hint.setPadding(0, 0, 0, ActiveTheme.dp(context, 10));
+        content.addView(hint);
         gridHost = new LinearLayout(context);
         gridHost.setOrientation(LinearLayout.VERTICAL);
         gridHost.setClipChildren(false);
@@ -159,7 +151,7 @@ public class LibraryPanel extends FrameLayout {
         addView(sheet, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
         rebuild();
-        if (searchInput != null) searchInput.addTextChangedListener(new TextWatcher() {
+        searchInput.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) { rebuild(); }
             @Override public void afterTextChanged(Editable s) {}
@@ -181,6 +173,13 @@ public class LibraryPanel extends FrameLayout {
         return button;
     }
 
+    private void styleSearch(boolean focused) {
+        ThemePalette pal = ActiveTheme.current().palette();
+        int border = focused ? pal.gold : (pal.gold & 0x00ffffff) | 0x33000000;
+        searchInput.setBackground(ActiveTheme.createRoundedBorder(konoha ? 0xff153340 : pal.buttonBg, border,
+                ActiveTheme.dp(getContext(), 4), ActiveTheme.dp(getContext(), focused ? 2 : 1)));
+    }
+
     private void styleToolbarButton(TextView button, boolean focused) {
         ThemePalette pal = ActiveTheme.current().palette();
         int bg = focused ? pal.buttonFocus : button.isSelected() ? pal.paper : pal.buttonBg;
@@ -198,17 +197,14 @@ public class LibraryPanel extends FrameLayout {
         if (focusOverlay != null) focusOverlay.clearTarget();
         gridHost.removeAllViews();
         Context ctx = getContext();
-        List<AppItem> apps = appManager.getAllApps();
-        if (searchInput != null) {
-            String query = searchInput.getText().toString().trim().toLowerCase(Locale.ROOT);
-            List<AppItem> filtered = new ArrayList<>();
-            for (AppItem app : apps) {
-                if (pinnedOnly && !app.isPinned()) continue;
-                if (app.getName().toLowerCase(Locale.ROOT).contains(query)) filtered.add(app);
-            }
-            apps = filtered;
-            countView.setText(getContext().getString(R.string.library_application_count, apps.size()));
+        ThemePalette pal = ActiveTheme.current().palette();
+        String query = searchInput.getText().toString().trim().toLowerCase(Locale.ROOT);
+        List<AppItem> apps = new ArrayList<>();
+        for (AppItem app : appManager.getAllApps()) {
+            if (pinnedOnly && !app.isPinned()) continue;
+            if (app.getName().toLowerCase(Locale.ROOT).contains(query)) apps.add(app);
         }
+        countView.setText(getContext().getString(R.string.library_application_count, apps.size()));
 
         int cols = !konoha && AdaptiveGridHelper.isCompactViewport(ctx) ? 3 : 4;
         int gap = ActiveTheme.dp(ctx, 12);
@@ -244,22 +240,17 @@ public class LibraryPanel extends FrameLayout {
         }
         PickerGrid.wireGridFocus(grid, orderButton);
         View close = sheet.getCloseButton();
-        close.setNextFocusDownId(orderButton.getId());
-        orderButton.setNextFocusUpId(close.getId());
-        orderButton.setNextFocusLeftId(orderButton.getId());
+        close.setNextFocusDownId(searchInput.getId());
+        searchInput.setNextFocusUpId(close.getId());
+        searchInput.setNextFocusDownId(filterButton.getId());
+        filterButton.setNextFocusUpId(searchInput.getId());
+        filterButton.setNextFocusRightId(orderButton.getId());
+        filterButton.setNextFocusLeftId(filterButton.getId());
+        filterButton.setNextFocusDownId(apps.isEmpty() ? filterButton.getId() : orderButton.getNextFocusDownId());
+        orderButton.setNextFocusUpId(searchInput.getId());
+        orderButton.setNextFocusLeftId(filterButton.getId());
         orderButton.setNextFocusRightId(close.getId());
-        if (searchInput != null) {
-            close.setNextFocusDownId(searchInput.getId());
-            searchInput.setNextFocusUpId(close.getId());
-            searchInput.setNextFocusDownId(filterButton.getId());
-            filterButton.setNextFocusUpId(searchInput.getId());
-            filterButton.setNextFocusRightId(orderButton.getId());
-            filterButton.setNextFocusLeftId(filterButton.getId());
-            filterButton.setNextFocusDownId(apps.isEmpty() ? filterButton.getId() : orderButton.getNextFocusDownId());
-            orderButton.setNextFocusUpId(searchInput.getId());
-            orderButton.setNextFocusLeftId(filterButton.getId());
-            if (apps.isEmpty()) addCaption(gridHost, "Не знайдено жодного застосунку.", 0xffb9c8b8, 28);
-        }
+        if (apps.isEmpty()) addCaption(gridHost, "Не знайдено жодного застосунку.", konoha ? 0xffb9c8b8 : pal.mutedLight, 28);
     }
 
     private View buildCard(Context ctx, AppItem app) {
@@ -416,9 +407,7 @@ public class LibraryPanel extends FrameLayout {
     }
 
     public void focusInitial() {
-        if (searchInput != null) {
-            searchInput.requestFocus();
-        } else if (gridHost.getChildCount() > 0 && gridHost.getChildAt(0) instanceof LinearLayout row && row.getChildCount() > 0) {
+        if (gridHost.getChildCount() > 0 && gridHost.getChildAt(0) instanceof LinearLayout row && row.getChildCount() > 0) {
             row.getChildAt(0).requestFocus();
         } else {
             orderButton.requestFocus();

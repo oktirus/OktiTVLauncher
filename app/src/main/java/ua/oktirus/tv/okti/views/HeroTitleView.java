@@ -92,15 +92,19 @@ public class HeroTitleView extends View {
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         String style = ActiveTheme.current().descriptor().glyphStyle;
         float baseDp;
-        if ("naruto".equals(style)) baseDp = compact ? 52f : 78f;
-        else if ("ghibli".equals(style)) baseDp = compact ? 50f : 76f;
+        if ("naruto".equals(style)) baseDp = compact ? 52f : 66f;
+        else if ("ghibli".equals(style)) baseDp = compact ? 50f : 66f;
         // These faces run almost twice as wide as Caveat, so they are set smaller with looser lines.
         else if ("hogwarts".equals(style)) baseDp = compact ? 48f : 52f;
         else baseDp = compact ? 44f : 56f;
 
         float textSize = ActiveTheme.dp(getContext(), baseDp);
         float lineHeight = line2.isEmpty() ? 1.15f : ("hogwarts".equals(style) ? 1.12f : 1.09f) + lineStep(style);
-        int height = resolveSize((int) (textSize * lineHeight), heightMeasureSpec);
+        int height = (int) (textSize * lineHeight);
+        // Never taller than the text: Home puts the spare height around the quote.
+        if (MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED) {
+            height = Math.min(height, MeasureSpec.getSize(heightMeasureSpec));
+        }
         textSize = Math.min(textSize, height / lineHeight);
 
         line1Paint.setTextSize(textSize);

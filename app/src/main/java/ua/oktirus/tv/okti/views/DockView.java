@@ -28,13 +28,12 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Scrollable favorites with a fixed library shortcut.
+ * Scrollable row of favorites.
  */
 public class DockView extends LinearLayout {
     public interface OnDockInteractionListener {
         void onAppSelected(AppItem app);
         void onAppLongPressed(AppItem app);
-        void onArchiveSelected();
         void onCardFocused(View cardView, String packageId, boolean userInitiated);
     }
 
@@ -54,7 +53,6 @@ public class DockView extends LinearLayout {
     private final java.util.concurrent.ExecutorService iconExecutor = java.util.concurrent.Executors.newSingleThreadExecutor();
     private long iconLoadGen = 0L;
     private volatile boolean disposed = false;
-    private View archiveCard;
     private OnDockInteractionListener listener;
     private boolean suppressFocusCallbacks = false;
     private int computedCardWidth = 0;
@@ -88,6 +86,11 @@ public class DockView extends LinearLayout {
         container.setClipToPadding(false);
         favoritesScroll.addView(container, new HorizontalScrollView.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // Without cards the row keeps the height of one, so Home does not jump while apps load.
+        View sample = buildAppCard(context, new AppItem("", "А", "", "", null), 1);
+        sample.measure(0, 0);
+        setMinimumHeight(sample.getMeasuredHeight());
     }
 
     public void setListener(OnDockInteractionListener listener) {
@@ -116,16 +119,14 @@ public class DockView extends LinearLayout {
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (event.getAction() == KeyEvent.ACTION_DOWN && event.hasNoModifiers()) {
             View current = findFocus();
-            if (current != null && (current == archiveCard || current.getParent() == container)) {
+            if (current != null && current.getParent() == container) {
                 int nextId = switch (event.getKeyCode()) {
                     case KeyEvent.KEYCODE_DPAD_LEFT -> current.getNextFocusLeftId();
                     case KeyEvent.KEYCODE_DPAD_RIGHT -> current.getNextFocusRightId();
-                    case KeyEvent.KEYCODE_DPAD_DOWN -> current.getNextFocusDownId();
                     default -> View.NO_ID;
                 };
                 // Move focus even when the next card is outside the scroll viewport.
-                View next = current == archiveCard && event.getKeyCode() == KeyEvent.KEYCODE_DPAD_LEFT
-                        ? lastVisibleCard() : findViewById(nextId);
+                View next = findViewById(nextId);
                 if (next != null && (next == current || next.requestFocus())) return true;
             }
         }
@@ -136,12 +137,10 @@ public class DockView extends LinearLayout {
         suppressFocusCallbacks = true;
         iconLoadGen++;
         container.removeAllViews();
-        if (archiveCard != null) removeView(archiveCard);
         cardByPackage.clear();
 
         Context ctx = getContext();
-        int totalCount = (apps != null ? apps.size() : 0) + 1;
-        computedCardWidth = computeCardWidth(getWidth(), totalCount);
+        computedCardWidth = computeCardWidth(getWidth(), apps != null ? apps.size() : 0);
         int cardWidth = computedCardWidth;
 
         if (apps != null) {
@@ -153,8 +152,6 @@ public class DockView extends LinearLayout {
             }
         }
 
-        archiveCard = buildArchiveCard(ctx, cardWidth);
-        addView(archiveCard);
         favoritesScroll.setVisibility(container.getChildCount() == 0 ? GONE : VISIBLE);
 
         wireHorizontalFocus();
@@ -182,8 +179,8 @@ public class DockView extends LinearLayout {
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         int width = MeasureSpec.getSize(widthMeasureSpec);
-        if (width > 0 && archiveCard != null) {
-            int newW = computeCardWidth(width, container.getChildCount() + 1);
+        if (width > 0) {
+            int newW = computeCardWidth(width, container.getChildCount());
             if (newW != computedCardWidth) {
                 computedCardWidth = newW;
                 for (int i = 0; i < container.getChildCount(); i++) {
@@ -191,8 +188,6 @@ public class DockView extends LinearLayout {
                     card.getLayoutParams().width = newW;
                     card.forceLayout();
                 }
-                archiveCard.getLayoutParams().width = newW;
-                archiveCard.forceLayout();
                 container.forceLayout();
                 favoritesScroll.forceLayout();
             }
@@ -202,7 +197,6 @@ public class DockView extends LinearLayout {
 
     private void wireHorizontalFocus() {
         int count = container.getChildCount();
-        archiveCard.setId(View.generateViewId());
         for (int i = 0; i < count; i++) {
             View card = container.getChildAt(i);
             if (card.getId() == View.NO_ID) card.setId(View.generateViewId());
@@ -210,51 +204,24 @@ public class DockView extends LinearLayout {
         for (int i = 0; i < count; i++) {
             View card = container.getChildAt(i);
             card.setNextFocusLeftId(i > 0 ? container.getChildAt(i - 1).getId() : card.getId());
-            card.setNextFocusRightId(i + 1 < count ? container.getChildAt(i + 1).getId() : archiveCard.getId());
-            card.setNextFocusDownId(archiveCard.getId());
+            card.setNextFocusRightId(i + 1 < count ? container.getChildAt(i + 1).getId() : card.getId());
+            card.setNextFocusDownId(card.getId());
         }
-        archiveCard.setNextFocusRightId(archiveCard.getId());
-        archiveCard.setNextFocusDownId(archiveCard.getId());
     }
 
-    /** The card shown next to the library at the current scroll position. */
-    private View lastVisibleCard() {
-        int edge = favoritesScroll.getScrollX() + favoritesScroll.getWidth() - container.getLeft();
-        for (int i = container.getChildCount() - 1; i >= 0; i--) {
-            View card = container.getChildAt(i);
-            // Half a card reads as the neighbour, a sliver at the edge does not.
-            if (edge - card.getLeft() >= card.getWidth() / 3) return card;
-        }
-        return archiveCard;
-    }
-
-    /** Wires deterministic D-pad UP navigation for EVERY dock card (left side -> scene pill, right side -> effects shortcut). */
-    public void wireUpNavigation(int leftUpId, int rightUpId) {
-        if (archiveCard != null && rightUpId != View.NO_ID) archiveCard.setNextFocusUpId(rightUpId);
-        int count = container.getChildCount();
-        int split = Math.max(1, (count + 1) / 2);
-        for (int i = 0; i < count; i++) {
-            View card = container.getChildAt(i);
-            int targetUp = (i < split) ? leftUpId : rightUpId;
-            if (targetUp != View.NO_ID) {
-                card.setNextFocusUpId(targetUp);
-            }
-        }
+    /** Sends D-pad UP from every card to the same control. */
+    public void wireUpNavigation(int upId) {
+        for (int i = 0; i < container.getChildCount(); i++) container.getChildAt(i).setNextFocusUpId(upId);
     }
 
     public View getCardForPackage(String packageName) {
         if (packageName == null) return null;
-        if ("__archive__".equals(packageName)) return archiveCard;
         return cardByPackage.get(packageName);
     }
 
+    /** The first card, or null while there are no favorites. */
     public View getFirstPreferredFocusTarget() {
-        if (container.getChildCount() > 0) return container.getChildAt(0);
-        return archiveCard;
-    }
-
-    public View getArchiveCard() {
-        return archiveCard;
+        return container.getChildAt(0);
     }
 
     private View buildAppCard(Context ctx, AppItem app, int cardWidth) {
@@ -336,79 +303,6 @@ public class DockView extends LinearLayout {
             }
             @Override public void onLongClick(View v) {
                 if (listener != null) listener.onAppLongPressed(app);
-            }
-        });
-        return card;
-    }
-
-    private View buildArchiveCard(Context ctx, int cardWidth) {
-        ActiveTheme theme = ActiveTheme.current();
-        ThemePalette pal = theme.palette();
-        boolean compact = ctx.getResources().getDisplayMetrics().widthPixels
-                / Math.max(1f, ctx.getResources().getDisplayMetrics().density) < 840f;
-
-        LinearLayout card = new LinearLayout(ctx);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setGravity(Gravity.CENTER_HORIZONTAL);
-        card.setClipChildren(false);
-        card.setClipToPadding(false);
-        card.setTag("__archive__");
-        boolean compactHogwarts = compact && "hogwarts".equals(theme.descriptor().glyphStyle);
-        int inset = compactHogwarts ? 0 : ActiveTheme.dp(ctx, 8);
-        card.setPadding(inset, ActiveTheme.dp(ctx, 6), inset, ActiveTheme.dp(ctx, 6));
-
-        int marginH = ActiveTheme.dp(ctx, compact ? 4 : 6);
-        LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(cardWidth, ViewGroup.LayoutParams.WRAP_CONTENT);
-        cardLp.setMargins(marginH, 0, marginH, 0);
-        card.setLayoutParams(cardLp);
-
-        int iconSize = ActiveTheme.dp(ctx, compactHogwarts ? 72 : compact ? 84 : 116);
-        ImageView iconView = new ImageView(ctx);
-        iconView.setScaleType(ImageView.ScaleType.FIT_CENTER);
-
-        bindArchiveIconAsync(iconView, () -> iconView.setImageBitmap(createArchiveGlyphBitmap(ctx, iconSize)));
-        card.addView(iconView, new LinearLayout.LayoutParams(iconSize, iconSize));
-
-        TextView nameView = new TextView(ctx);
-        nameView.setText(theme.strings().archiveLabel);
-        nameView.setTypeface(theme.getUiBold());
-        nameView.setTextSize(TypedValue.COMPLEX_UNIT_SP, compactHogwarts ? 10 : compact ? 12 : 13);
-        nameView.setTextColor(pal.paper);
-        nameView.setGravity(Gravity.CENTER);
-        nameView.setSingleLine(true);
-        nameView.setEllipsize(TextUtils.TruncateAt.END);
-        nameView.setPadding(0, ActiveTheme.dp(ctx, 6), 0, 0);
-        nameView.setShadowLayer(6f, 0f, 1f, 0xaa000000);
-        card.addView(nameView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        TextView descView = new TextView(ctx);
-        boolean hogwarts = "hogwarts".equals(theme.descriptor().glyphStyle);
-        descView.setText(hogwarts && compact ? "Усі програми" : theme.strings().archiveSubtitle);
-        descView.setTypeface(hogwarts ? theme.getUiMedium() : theme.getUi());
-        descView.setTextSize(TypedValue.COMPLEX_UNIT_SP, compact ? 9 : 10);
-        descView.setTextColor(hogwarts ? 0xffc4d4df : pal.muted);
-        descView.setGravity(Gravity.CENTER);
-        descView.setSingleLine(true);
-        descView.setEllipsize(TextUtils.TruncateAt.END);
-        descView.setPadding(0, ActiveTheme.dp(ctx, 2), 0, 0);
-        descView.setShadowLayer(4f, 0f, 1f, 0xaa000000);
-        card.addView(descView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        card.setOnFocusChangeListener((v, hasFocus) -> {
-            applyFocusVisual(iconView, nameView, descView, hasFocus);
-            if (hasFocus) {
-                if (listener != null) {
-                    listener.onCardFocused(card, "__archive__", !suppressFocusCallbacks);
-                }
-            }
-        });
-
-        TVKeyHelper.attach(card, new TVKeyHelper.OnTVCardClickListener() {
-            @Override public void onClick(View v) {
-                if (listener != null) listener.onArchiveSelected();
-            }
-            @Override public void onLongClick(View v) {
-                if (listener != null) listener.onArchiveSelected();
             }
         });
         return card;
@@ -500,42 +394,6 @@ public class DockView extends LinearLayout {
         return bmp;
     }
 
-    private Bitmap createArchiveGlyphBitmap(Context ctx, int sizePx) {
-        String key = "__archive_glyph__";
-        if (iconCache.containsKey(key)) return iconCache.get(key);
-        int s = Math.max(64, sizePx);
-        Bitmap bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
-        android.graphics.Canvas c = new android.graphics.Canvas(bmp);
-        ThemePalette pal = ActiveTheme.current().palette();
-
-        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        float pad = s * 0.14f;
-        float r = (s - pad * 2) / 2f;
-        p.setColor(Color.argb(215, Color.red(pal.cardBg), Color.green(pal.cardBg), Color.blue(pal.cardBg)));
-        c.drawCircle(s / 2f, s / 2f, r, p);
-        p.setStyle(android.graphics.Paint.Style.STROKE);
-        p.setStrokeWidth(s * 0.025f);
-        p.setColor(Color.argb(165, Color.red(pal.accent), Color.green(pal.accent), Color.blue(pal.accent)));
-        c.drawCircle(s / 2f, s / 2f, r, p);
-
-        // 2x2 rounded app grid inside circle
-        p.setStyle(android.graphics.Paint.Style.FILL);
-        p.setColor(pal.paper);
-        float box = s * 0.13f;
-        float gap = s * 0.055f;
-        float start = s / 2f - box - gap / 2f;
-        for (int row = 0; row < 2; row++) {
-            for (int col = 0; col < 2; col++) {
-                float x = start + col * (box + gap);
-                float y = start + row * (box + gap);
-                c.drawRoundRect(x, y, x + box, y + box, box * 0.25f, box * 0.25f, p);
-            }
-        }
-
-        iconCache.put(key, bmp);
-        return bmp;
-    }
-
     private void bindThemedIconAsync(ImageView target, String assetPath, Runnable fallback) {
         if (assetPath == null || assetPath.endsWith("icon-.webp")) {
             fallback.run();
@@ -589,65 +447,11 @@ public class DockView extends LinearLayout {
         } catch (java.util.concurrent.RejectedExecutionException ignored) {}
     }
 
-    private void bindArchiveIconAsync(ImageView target, Runnable fallback) {
-        String key = "__archive_asset__";
-        if (iconCache.containsKey(key)) {
-            Bitmap cached = iconCache.get(key);
-            if (cached != null && !cached.isRecycled()) {
-                target.setImageBitmap(cached);
-            } else {
-                fallback.run();
-            }
-            return;
-        }
-        if (disposed || iconExecutor.isShutdown()) return;
-        final long gen = iconLoadGen;
-        final ua.oktirus.tv.okti.theme.ThemeAssetProvider provider = ActiveTheme.current().assets();
-        try {
-            iconExecutor.execute(() -> {
-            Bitmap decoded = null;
-            if (!disposed && gen == iconLoadGen) {
-                for (String p : new String[]{"icons/icon-archive.webp", "icons/icon-all.webp"}) {
-                    if (provider.exists(p)) {
-                        try (InputStream is = provider.openStream(p)) {
-                            decoded = BitmapFactory.decodeStream(is);
-                        } catch (Exception ignored) {}
-                        if (decoded != null) break;
-                    }
-                }
-            }
-            final Bitmap result = decoded;
-            iconHandler.post(() -> {
-                if (disposed || gen != iconLoadGen) {
-                    if (result != null && !result.isRecycled()) result.recycle();
-                    return;
-                }
-                Bitmap existing = iconCache.get(key);
-                if (existing != null && !existing.isRecycled()) {
-                    if (result != null && result != existing && !result.isRecycled()) result.recycle();
-                    target.setImageBitmap(existing);
-                    refreshStaticFocus(target);
-                    return;
-                }
-                iconCache.put(key, result);
-                if (result != null && !result.isRecycled()) {
-                    target.setImageBitmap(result);
-                } else {
-                    fallback.run();
-                }
-                refreshStaticFocus(target);
-            });
-        });
-        } catch (java.util.concurrent.RejectedExecutionException ignored) {}
-    }
-
     public void clearCache() {
         iconLoadGen++;
         iconHandler.removeCallbacksAndMessages(null);
         container.removeAllViews();
         cardByPackage.clear();
-        if (archiveCard != null) removeView(archiveCard);
-        archiveCard = null;
         for (Bitmap bmp : iconCache.values()) {
             if (bmp != null && !bmp.isRecycled()) bmp.recycle();
         }

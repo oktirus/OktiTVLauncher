@@ -196,8 +196,7 @@ public class EffectsPanel extends FrameLayout {
         card.addView(subtitle);
 
         TextView desc = caption(ctx, tech.getDescription(), konoha ? 0xffb8c8bf : pal.mutedLight, 12, 5);
-        if (konoha) desc.setMaxLines(2);
-        else desc.setLines(2);
+        desc.setLines(2);
         desc.setEllipsize(TextUtils.TruncateAt.END);
         card.addView(desc, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
