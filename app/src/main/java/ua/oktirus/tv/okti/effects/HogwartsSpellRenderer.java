@@ -127,8 +127,17 @@ public class HogwartsSpellRenderer {
             new int[]{0xFFFFF3D5, 0x96E9BC77, 0x32C49258, 0x00C49258},
             new float[]{0f, 0.28f, 0.62f, 1f}, Shader.TileMode.CLAMP);
     private final RadialGradient lumosLensGhost = new RadialGradient(0f, 0f, 1f,
-            new int[]{0x00144EFF, 0x003477FF, 0x604C83FF, 0x5267D8E1, 0x47F2BA85, 0x00F2BA85},
-            new float[]{0f, 0.67f, 0.75f, 0.82f, 0.87f, 1f}, Shader.TileMode.CLAMP);
+            new int[]{0x00144EFF, 0x003477FF, 0x565EA0FF, 0x4C7AE3EC, 0x40F4C88E, 0x00F4C88E},
+            new float[]{0f, 0.67f, 0.75f, 0.82f, 0.88f, 1f}, Shader.TileMode.CLAMP);
+    private final RadialGradient lumosOrbGlow = new RadialGradient(0f, 0f, 1f,
+            new int[]{0xFFFFFFFF, 0xFAFFF6DC, 0xBEFFE19E, 0x628BD5FF, 0x1E4C9BFF, 0x004C9BFF},
+            new float[]{0f, 0.16f, 0.34f, 0.56f, 0.78f, 1f}, Shader.TileMode.CLAMP);
+    private final RadialGradient lumosHaloGrad = new RadialGradient(0f, 0f, 1f,
+            new int[]{0xA6FFF6DC, 0x66FFE4AA, 0x3D8AD2FF, 0x143878C8, 0x00183A68},
+            new float[]{0f, 0.32f, 0.58f, 0.80f, 1f}, Shader.TileMode.CLAMP);
+    private final RadialGradient lumosShockGrad = new RadialGradient(0f, 0f, 1f,
+            new int[]{0x00FFFFFF, 0x00FFEEC2, 0xAAFFF5DA, 0x7094DBFF, 0x0094DBFF},
+            new float[]{0f, 0.72f, 0.86f, 0.94f, 1f}, Shader.TileMode.CLAMP);
     private final float[] boltX = new float[20];
     private final float[] boltY = new float[20];
     private static final int FILAMENT_COLUMNS = 36;
@@ -218,16 +227,24 @@ public class HogwartsSpellRenderer {
                         }
                     }
                     Bitmap bitmap = null;
+                    Bitmap wing = null;
                     boolean retry = false;
                     String path = "effects/effect-" + name + ".webp";
                     try (InputStream in = provider.openStream(path)) {
                         bitmap = BitmapFactory.decodeStream(in);
+                        if (HogwartsOwl.PLATE.equals(name) && HogwartsOwl.isAtlas(name, bitmap)) {
+                            wing = HogwartsOwl.extractWing(bitmap);
+                        }
                     } catch (Exception | OutOfMemoryError failure) {
+                        if (wing != null) wing.recycle();
+                        if (bitmap != null) bitmap.recycle();
+                        wing = bitmap = null;
                         retry = HogwartsOwl.PLATES.contains(name) && provider.exists(path);
                     }
                     final Bitmap decoded = bitmap;
+                    final Bitmap decodedWing = wing;
                     final boolean temporaryFailure = retry;
-                    mainHandler.post(() -> commitDecodedBitmap(name, token, gen, decoded, temporaryFailure));
+                    mainHandler.post(() -> commitDecodedBitmap(name, token, gen, decoded, decodedWing, temporaryFailure));
                 });
             } catch (java.util.concurrent.RejectedExecutionException ignored) {
                 requestTokens.remove(name);
@@ -236,7 +253,8 @@ public class HogwartsSpellRenderer {
         return null;
     }
 
-    private void commitDecodedBitmap(String name, long token, long gen, Bitmap loaded, boolean temporaryFailure) {
+    private void commitDecodedBitmap(String name, long token, long gen, Bitmap loaded, Bitmap wing,
+                                     boolean temporaryFailure) {
         boolean shouldRecycle = false;
         boolean notify = false;
 
@@ -258,6 +276,7 @@ public class HogwartsSpellRenderer {
                         shouldRecycle = true;
                     } else {
                         bitmaps.put(name, loaded);
+                        if (wing != null) owl.installWing(wing);
                         notify = true;
                     }
                 }
@@ -268,6 +287,7 @@ public class HogwartsSpellRenderer {
         }
 
         if (shouldRecycle && loaded != null && !loaded.isRecycled()) loaded.recycle();
+        if (shouldRecycle && wing != null && !wing.isRecycled()) wing.recycle();
         if (notify) {
             for (OnBitmapLoadedListener listener : loadListeners) {
                 try { listener.onBitmapLoaded(name); } catch (Exception ignored) {}
@@ -311,23 +331,36 @@ public class HogwartsSpellRenderer {
 
     private synchronized void ensureLumosBeam() {
         if (lumosBeam != null || isDisposed) return;
-        int width = 256;
-        int height = 96;
-        int[] pixels = new int[width * height];
-        for (int y = 0; y < height; y++) {
-            float v = (y + 0.5f) * 2f / height - 1f;
-            for (int x = 0; x < width; x++) {
-                float u = x / (float) (width - 1);
-                float spread = 0.08f + 0.80f * u;
-                float cross = Math.max(0f, 1f - Math.abs(v) / spread);
-                float fog = valueNoise2D(u * 12f, v * 9f, 71);
-                float shafts = valueNoise2D(u * 3f, v / spread * 8f, 73);
-                float envelope = Math.min(1f, u * 7f) * (1f - u);
-                int alpha = (int) (246f * envelope * cross * (0.37f + fog * 0.50f + shafts * 0.50f));
-                pixels[y * width + x] = (alpha << 24) | 0x8DBEFF;
+        // 360-degree volumetric god-rays radiating from the floating Lumos Maxima spell orb.
+        int size = 256;
+        float half = (size - 1) * 0.5f;
+        int[] pixels = new int[size * size];
+        for (int y = 0; y < size; y++) {
+            float dy = (y - half) / half;
+            for (int x = 0; x < size; x++) {
+                float dx = (x - half) / half;
+                float dist = (float) Math.hypot(dx, dy);
+                if (dist >= 1f) continue;
+                double ang = Math.atan2(dy, dx);
+                // Asymmetric volumetric shafts: soft clusters plus delicate thin rays.
+                float broad = (float) Math.pow(0.5 + 0.5 * Math.cos(ang * 4.0 + 0.35), 2.4);
+                float mid = (float) Math.pow(0.5 + 0.5 * Math.cos(ang * 8.0 - 0.85), 3.6);
+                float fine = (float) Math.pow(0.5 + 0.5 * Math.cos(ang * 16.0 + 1.4), 6.0);
+                float grain = 0.72f + 0.38f * valueNoise2D((float) Math.cos(ang) * 3.5f + 4f,
+                        (float) Math.sin(ang) * 3.5f + dist * 2.5f + 4f, 89);
+                float falloff = (float) Math.pow(1f - dist, 1.85);
+                float coreBoost = (float) Math.exp(-dist * dist * 9.0) * 0.85f;
+                float intensity = Math.min(1f, falloff * (0.14f + 0.44f * broad + 0.34f * mid + 0.32f * fine) * grain + coreBoost);
+                int alpha = Math.max(0, Math.min(255, Math.round(255f * intensity)));
+                // Warm pearl-white core blending smoothly to pale celestial sky-blue outward.
+                float cool = Math.min(1f, Math.max(0f, dist * 1.15f - 0.12f));
+                int rr = Math.round(255f - cool * 78f);
+                int gg = Math.round(248f - cool * 22f);
+                int bb = Math.round(224f + cool * 31f);
+                pixels[y * size + x] = (alpha << 24) | (rr << 16) | (gg << 8) | bb;
             }
         }
-        lumosBeam = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888);
+        lumosBeam = Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888);
     }
 
     private synchronized void ensureTimeTurnerTextures() {
@@ -686,6 +719,7 @@ public class HogwartsSpellRenderer {
     }
 
     public synchronized void trimMemory(Set<String> keep) {
+        if (!keep.contains(HogwartsOwl.PLATE)) owl.releaseWing();
         cacheGeneration++;
         requestTokens.clear();
         decodeExecutor.getQueue().clear();
@@ -705,6 +739,7 @@ public class HogwartsSpellRenderer {
     }
 
     public synchronized void clearCache() {
+        owl.releaseWing();
         cacheGeneration++;
         unavailableOwlPlates.clear();
         owlDecodeRetryAt.clear();
@@ -723,6 +758,7 @@ public class HogwartsSpellRenderer {
     }
 
     public synchronized void release() {
+        owl.releaseWing();
         isDisposed = true;
         cacheGeneration++;
         requestTokens.clear();
@@ -1409,42 +1445,109 @@ public class HogwartsSpellRenderer {
         }
     }
 
+    /**
+     * Lumos Maxima: blazing floating spell-orb above the icon crown casting a 360-degree
+     * warm-ivory-to-ice halo, volumetric god-rays, crisp diffraction spikes and floating dust.
+     */
     private synchronized void drawLumos(Canvas canvas, float cx, float cy, float r,
                                         double t, float burstLife, boolean isPreview) {
         if (r <= 0f || isDisposed) return;
         ensureLumosBeam();
-        double phase = (isPreview ? 0.8 : t) % TAU;
+        double phase = (isPreview ? 0.65 : t) % TAU;
         float burst = isPreview ? 0f : Math.min(1f, Math.max(0f, burstLife));
-        float pulse = (float) Math.sin(phase * 2.0);
-        float x = cx - r * 0.57f;
-        float y = cy - r * 0.74f;
-        int save = canvas.save();
-        canvas.rotate(14f + pulse * 4f, x, y);
-        drawFilmStamp(canvas, lumosBeam, x + r * 0.92f, y, r * 1.84f, r * 1.06f, 0f, 245);
-        canvas.restoreToCount(save);
-        drawLumosOptics(canvas, x, y, r, 0.66f + burst * 0.22f, 230 + (int) (burst * 25f));
-        drawFilmGlow(canvas, iceLight, cx + r * 0.62f, cy - r * 0.14f, r * 0.58f, r * 0.78f,
-                86 + (int) (burst * 73f));
-        drawFilmGlow(canvas, lumosLensGhost, cx + r * 0.80f, cy - r * 0.28f,
-                r * 0.25f, r * 0.37f, 105 + (int) (burst * 78f));
-        drawFilmGlow(canvas, candleLight, cx + r * 0.76f, cy + r * 0.26f, r * 0.16f, r * 0.12f, 56);
-        for (int i = 0; i < 12; i++) {
-            float drift = (float) ((phase / TAU + i * 0.618) % 1.0);
-            float across = (hash2(i, 34, 29) - 0.5f) * (0.2f + drift * 0.53f);
-            float px = x + r * (0.20f + 1.39f * drift);
-            float py = y + r * (0.40f * drift + across);
-            drawFilmGlow(canvas, candleLight, px, py, r * 0.059f, r * 0.059f,
-                    (int) (150f * (1f - drift) + burst * 55f));
+        float breath = 1f + (float) Math.sin(phase * 2.1) * 0.045f + burst * 0.16f;
+        float rr = r * (isPreview ? 0.90f : 1.0f);
+
+        // 1. Balanced 360-degree warm pearl-to-ice cavern bounce halo behind the whole icon.
+        drawFilmGlow(canvas, lumosHaloGrad, cx, cy, rr * 1.18f * breath, rr * 1.16f * breath,
+                Math.min(255, (isPreview ? 190 : 198) + Math.round(burst * 48f)));
+
+        // 2. Two softly counter-rotating volumetric god-ray bursts behind the icon.
+        float rayRot = (float) Math.toDegrees(phase * 0.14);
+        drawFilmStamp(canvas, lumosBeam, cx, cy, rr * 2.28f * breath, rr * 2.28f * breath,
+                rayRot, isPreview ? 158 : 166);
+        drawFilmStamp(canvas, lumosBeam, cx, cy, rr * 1.88f * breath, rr * 1.88f * breath,
+                -rayRot * 1.4f + 22f, isPreview ? 102 : 112);
+
+        // 3. Calm floating Lumos Maxima spell-orb above the icon's top edge.
+        float swayX = isPreview ? 0f : (float) Math.sin(phase * 0.95) * rr * 0.14f;
+        float swayY = isPreview ? 0f : (float) Math.sin(phase * 1.90) * rr * 0.035f;
+        float orbX = cx + swayX;
+        float orbY = cy - rr * 0.72f + swayY;
+
+        // Faint mirrored optical lens ring on the opposite side of the frame (35mm cinema cue).
+        drawFilmGlow(canvas, lumosLensGhost, cx - swayX * 1.8f, cy + rr * 0.34f,
+                rr * 0.24f, rr * 0.24f, 64 + Math.round(burst * 52f));
+
+        // Ray burst radiating directly from the orb itself.
+        drawFilmStamp(canvas, lumosBeam, orbX, orbY, rr * 1.56f * breath, rr * 1.56f * breath,
+                rayRot * 1.9f + 11f, Math.min(255, 148 + Math.round(burst * 60f)));
+
+        // 4. Expanding "Maxima!" flash ring on focus burst.
+        if (burst > 0.02f) {
+            float shock = rr * (0.42f + (1f - burst) * 1.05f);
+            drawFilmGlow(canvas, lumosShockGrad, orbX, orbY, shock, shock, Math.round(burst * 210f));
+        }
+
+        // 5. Incandescent orb core + crisp 8-point optical star spikes + thin anamorphic streak.
+        drawLumosOrb(canvas, orbX, orbY, rr * (0.94f + burst * 0.24f),
+                isPreview ? 0.2f : (float) phase, Math.min(255, 232 + Math.round(burst * 23f)));
+
+        // 6. Delicate drifting warm-gold and pale-ice cavern dust motes throughout the light field.
+        int motes = isPreview ? 10 : 14;
+        for (int i = 0; i < motes; i++) {
+            float drift = isPreview ? ((i * 0.137f) % 1.0f) : (float) ((phase / TAU * 0.75 + i * 0.618) % 1.0);
+            float ang = i * 2.39996f + (float) Math.sin(phase * 0.8 + i) * 0.18f;
+            float dist = rr * (0.44f + 0.72f * (float) Math.sqrt(drift));
+            float mx = cx + (float) Math.cos(ang) * dist;
+            float my = cy + (float) Math.sin(ang) * dist * 0.88f - rr * 0.16f * drift;
+            float mr = rr * (i % 3 == 0 ? 0.068f : 0.044f) * (1f - drift * 0.35f);
+            int mAlpha = Math.round((float) Math.sin(drift * Math.PI) * (isPreview ? 165f : 190f + burst * 45f));
+            drawFilmGlow(canvas, (i & 1) == 0 ? candleLight : iceLight, mx, my, mr, mr, Math.min(255, mAlpha));
         }
     }
 
-    private void drawLumosOptics(Canvas canvas, float x, float y, float r, float flare, int alpha) {
-        drawFilmGlow(canvas, iceLight, x, y, r * 0.44f, r * 0.37f, alpha);
-        drawFilmGlow(canvas, iceLight, x, y, r * flare, r * 0.064f, alpha);
-        drawFilmGlow(canvas, iceLight, x, y, r * flare * 0.68f, r * 0.022f, alpha);
-        drawFilmGlow(canvas, iceLight, x, y, r * 0.029f, r * 0.145f, alpha * 2 / 3);
+    private void drawLumosOrb(Canvas canvas, float x, float y, float r, float phase, int alpha) {
+        if (r <= 0f || alpha <= 0) return;
+        float flare = 1f + 0.08f * (float) Math.sin(phase * 3.1f);
+        // Wide pearl-gold-to-ice orb bloom.
+        drawFilmGlow(canvas, lumosOrbGlow, x, y, r * 0.56f * flare, r * 0.56f * flare, alpha);
+        // Sleek horizontal anamorphic streak (thin and refined, never a heavy smudge).
+        drawFilmGlow(canvas, iceLight, x, y, r * 1.24f * flare, r * 0.048f, Math.round(alpha * 0.72f));
+        drawFilmGlow(canvas, candleLight, x, y, r * 0.72f * flare, r * 0.022f, Math.round(alpha * 0.88f));
+        // Primary 4-point optical diffraction star spikes (horizontal + vertical).
+        drawLumosSpike(canvas, x, y, r * 0.74f * flare, r * 0.026f, 0f, alpha);
+        drawLumosSpike(canvas, x, y, r * 0.52f * flare, r * 0.024f, 90f, Math.round(alpha * 0.90f));
+        // Subtle diagonal 45-degree diffraction star spikes.
+        drawLumosSpike(canvas, x, y, r * 0.36f * flare, r * 0.017f, 45f, Math.round(alpha * 0.58f));
+        drawLumosSpike(canvas, x, y, r * 0.36f * flare, r * 0.017f, -45f, Math.round(alpha * 0.58f));
+        // Crisp incandescent white core.
+        filmPaint.setShader(null);
+        filmPaint.setStyle(Paint.Style.FILL);
+        filmPaint.setColor((Math.round(alpha * 0.86f) << 24) | 0xFFF5DA);
+        canvas.drawCircle(x, y, r * 0.088f, filmPaint);
         filmPaint.setColor((alpha << 24) | 0xFFFFFF);
-        canvas.drawCircle(x, y, r * 0.040f, filmPaint);
+        canvas.drawCircle(x, y, r * 0.056f, filmPaint);
+        filmPaint.setAlpha(255);
+    }
+
+    private void drawLumosSpike(Canvas canvas, float x, float y, float halfLen, float halfThick,
+                                float angleDeg, int alpha) {
+        if (alpha <= 4 || halfLen <= 0.5f) return;
+        tempPath.reset();
+        tempPath.moveTo(-halfLen, 0f);
+        tempPath.lineTo(0f, -halfThick);
+        tempPath.lineTo(halfLen, 0f);
+        tempPath.lineTo(0f, halfThick);
+        tempPath.close();
+        int save = canvas.save();
+        canvas.translate(x, y);
+        canvas.rotate(angleDeg);
+        filmPaint.setShader(null);
+        filmPaint.setStyle(Paint.Style.FILL);
+        filmPaint.setColor((alpha << 24) | 0xFFFBF0);
+        canvas.drawPath(tempPath, filmPaint);
+        canvas.restoreToCount(save);
     }
 
     private void drawFilmGlow(Canvas canvas, RadialGradient shader, float x, float y,
@@ -1694,37 +1797,38 @@ public class HogwartsSpellRenderer {
         if (isDisposed) return;
         ensureLumosBeam();
         float progress = travelProgress(life);
-        float r = Math.min(dp(61f), len * 0.43f);
-        float lift = r * 1.22f;
-        float startY = ay - r * 0.73f;
-        float endY = by - r * 0.73f;
+        float r = Math.min(dp(54f), len * 0.40f);
+        float lift = r * 1.15f;
+        float startY = ay - r * 0.72f;
+        float endY = by - r * 0.72f;
         float x = mix(ax, bx, progress);
         float y = flightY(startY, endY, lift, progress);
-        float trailStart = Math.max(0f, progress - 0.55f);
-        float tailX = mix(ax, bx, trailStart);
-        float tailY = flightY(startY, endY, lift, trailStart);
-        float angle = (float) Math.toDegrees(Math.atan2(tailY - y, tailX - x));
-        float width = (float) Math.hypot(x - tailX, y - tailY);
-        int save = canvas.save();
-        canvas.rotate(angle, x, y);
-        drawFilmStamp(canvas, lumosBeam, x + width * 0.5f, y, width, r * 0.94f, 0f, (int) (249 * life));
-        canvas.restoreToCount(save);
-        for (int i = 0; i < 11; i++) {
-            float p = progress - i * 0.055f;
-            if (p < 0f) break;
-            float wake = 1f - i / 11f;
+
+        // Luminous pearl-gold-to-ice comet ribbon following the flying Lumos Maxima orb.
+        for (int i = 14; i >= 1; i--) {
+            float p = progress - i * 0.036f;
+            if (p < 0f) continue;
+            float wake = 1f - i / 15f;
             float px = mix(ax, bx, p);
             float py = flightY(startY, endY, lift, p);
-            drawFilmGlow(canvas, iceLight, px, py, r * 0.30f, r * 0.19f, (int) (127 * life * wake));
-            if (i % 3 == 0) {
-                drawFilmGlow(canvas, lumosLensGhost, px, py + r * 0.25f, r * 0.22f, r * 0.38f,
-                        (int) (138 * life * wake));
+            drawFilmGlow(canvas, lumosOrbGlow, px, py,
+                    r * (0.14f + 0.24f * wake), r * (0.14f + 0.24f * wake),
+                    Math.round(145f * life * wake));
+            if (i % 2 == 0) {
+                float drift = (hash2(i, 6, 19) - 0.5f) * (1f - wake) * 0.85f;
+                drawFilmGlow(canvas, (i % 4 == 0) ? candleLight : iceLight,
+                        px, py + r * drift, r * 0.068f * wake, r * 0.068f * wake,
+                        Math.round(170f * life * wake));
             }
-            float drift = (hash2(i, 6, 19) - 0.5f) * (1f - wake);
-            drawFilmGlow(canvas, candleLight, px, py + r * drift, r * 0.075f, r * 0.065f,
-                    (int) (148 * life * wake));
         }
-        drawLumosOptics(canvas, x, y, r * (0.76f + 0.34f * life), 1.01f, (int) (255 * life));
+        // Subtle departing god-ray shimmer + expanding ring at arrival.
+        drawFilmStamp(canvas, lumosBeam, x, y, r * 1.55f, r * 1.55f,
+                progress * 90f, Math.round(140f * life));
+        if (life < 0.72f) {
+            float shock = r * (0.36f + (0.72f - life) * 1.1f);
+            drawFilmGlow(canvas, lumosShockGrad, bx, endY, shock, shock, Math.round(165f * life));
+        }
+        drawLumosOrb(canvas, x, y, r * (0.74f + 0.30f * life), progress * 6f, Math.round(255f * life));
     }
 
     private synchronized void drawTimeTurnerTrail(Canvas canvas, float ax, float ay, float bx, float by,
@@ -1941,10 +2045,6 @@ public class HogwartsSpellRenderer {
 
     void hopOwlTo(float cx, float cy, float r, long now) {
         owl.hopTo(cx, cy, r, now);
-    }
-
-    void setOwlFlightCeiling(float y) {
-        owl.setFlightCeiling(y);
     }
 
     void resetOwl() {

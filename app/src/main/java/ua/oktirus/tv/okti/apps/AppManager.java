@@ -199,11 +199,7 @@ public class AppManager {
     }
 
     public synchronized List<AppItem> getDockApps() {
-        List<AppItem> pinned = getPinnedApps();
-        if (pinned.size() > 6) {
-            return new ArrayList<>(pinned.subList(0, 6));
-        }
-        return pinned;
+        return getPinnedApps();
     }
 
     public synchronized boolean togglePin(String packageName) {

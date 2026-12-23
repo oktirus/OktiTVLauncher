@@ -11,9 +11,6 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
-import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.Log;
 import android.widget.Toast;
@@ -27,18 +24,11 @@ public final class HomeScreenSetup {
     private static final int REQUEST_HOME_ROLE = 501;
     private static final String STATE_AWAITING_ROLE = "homeSetup.awaitingRole";
     private static final String STATE_AWAITING_SETTINGS = "homeSetup.awaitingSettings";
-    private static final String STATE_AWAITING_REDIRECT_ENABLE = "homeSetup.awaitingRedirectEnable";
-    private static final String STATE_REDIRECT_TEST_DEADLINE = "homeSetup.redirectTestDeadline";
-    private static final long REDIRECT_TEST_TIMEOUT_MS = 3_000;
     private final Activity activity;
     private final SharedPreferences preferences;
-    private final Handler mainHandler = new Handler(Looper.getMainLooper());
-    private final Runnable redirectTestTimeout = this::reportRedirectTestTimeout;
     private AlertDialog prompt;
     private boolean awaitingRoleResult;
     private boolean awaitingSettingsResult;
-    private boolean awaitingRedirectEnable;
-    private long redirectTestDeadline;
 
     public HomeScreenSetup(Activity activity) {
         this(activity, null);
@@ -50,8 +40,6 @@ public final class HomeScreenSetup {
         if (savedState != null) {
             awaitingRoleResult = savedState.getBoolean(STATE_AWAITING_ROLE);
             awaitingSettingsResult = savedState.getBoolean(STATE_AWAITING_SETTINGS);
-            awaitingRedirectEnable = savedState.getBoolean(STATE_AWAITING_REDIRECT_ENABLE);
-            redirectTestDeadline = savedState.getLong(STATE_REDIRECT_TEST_DEADLINE);
         }
     }
 
@@ -66,91 +54,8 @@ public final class HomeScreenSetup {
                 ? resolved.activityInfo.packageName : null;
     }
 
-    public void showRedirectSettings() {
-        boolean enabled = HomeRedirectService.isEnabled(activity);
-        boolean supported = HomeRedirectService.canConfigure(activity);
-        AlertDialog.Builder dialog = new AlertDialog.Builder(activity)
-                .setTitle(R.string.home_redirect_title)
-                .setNegativeButton(android.R.string.cancel, null);
-        if (enabled && supported) {
-            dialog.setMessage(R.string.home_redirect_test_help)
-                    .setPositiveButton(R.string.home_redirect_test, (d, which) -> startRedirectTest())
-                    .setNeutralButton(R.string.home_redirect_accessibility, (d, which) -> openAccessibilitySettings());
-        } else {
-            dialog.setMessage(supported ? R.string.home_redirect_setup : R.string.home_redirect_unsupported)
-                    .setPositiveButton(R.string.home_redirect_open_settings, (d, which) -> openAccessibilitySettings());
-        }
-        showPrompt(dialog);
-    }
-
-    private void openAccessibilitySettings() {
-        awaitingRedirectEnable = !HomeRedirectService.isEnabled(activity) && HomeRedirectService.canConfigure(activity);
-        try {
-            activity.startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
-        } catch (ActivityNotFoundException | SecurityException error) {
-            awaitingRedirectEnable = false;
-            showRedirectFailure(R.string.home_redirect_settings_unavailable);
-        }
-    }
-
-    private void startRedirectTest() {
-        if (!HomeRedirectService.isEnabled(activity)) {
-            showRedirectFailure(R.string.home_redirect_not_enabled);
-            return;
-        }
-        if (!HomeRedirectService.canConfigure(activity)) {
-            showRedirectFailure(R.string.home_redirect_unsupported);
-            return;
-        }
-        redirectTestDeadline = SystemClock.uptimeMillis() + REDIRECT_TEST_TIMEOUT_MS;
-        try {
-            activity.startActivity(HomeRedirectService.stockHomeIntent());
-            scheduleRedirectTestTimeout();
-        } catch (ActivityNotFoundException | SecurityException error) {
-            redirectTestDeadline = 0;
-            showRedirectFailure(R.string.home_redirect_test_failed);
-        }
-    }
-
-    public void onRedirectedHome() {
-        if (redirectTestDeadline == 0) return;
-        redirectTestDeadline = 0;
-        mainHandler.removeCallbacks(redirectTestTimeout);
-        showPrompt(new AlertDialog.Builder(activity)
-                .setTitle(R.string.home_redirect_test_passed)
-                .setMessage(R.string.home_redirect_test_passed_help)
-                .setPositiveButton(android.R.string.ok, null));
-    }
-
     public void onWindowFocus() {
         reportSettingsReturn();
-        if (redirectTestDeadline != 0) scheduleRedirectTestTimeout();
-    }
-
-    private void scheduleRedirectTestTimeout() {
-        mainHandler.removeCallbacks(redirectTestTimeout);
-        long remaining = redirectTestDeadline - SystemClock.uptimeMillis();
-        mainHandler.postDelayed(redirectTestTimeout, Math.max(0L, remaining));
-    }
-
-    private void reportRedirectTestTimeout() {
-        if (redirectTestDeadline == 0 || !activity.hasWindowFocus()) return;
-        redirectTestDeadline = 0;
-        showRedirectFailure(R.string.home_redirect_test_failed);
-    }
-
-    private void showRedirectFailure(int message) {
-        AlertDialog.Builder dialog = new AlertDialog.Builder(activity)
-                .setTitle(R.string.home_redirect_failure_title)
-                .setMessage(message)
-                .setNegativeButton("Пізніше", null);
-        if (message == R.string.home_redirect_test_failed && HomeRedirectService.canConfigure(activity)) {
-            dialog.setPositiveButton(R.string.home_redirect_test, (d, which) -> startRedirectTest())
-                    .setNeutralButton(R.string.home_redirect_accessibility, (d, which) -> openAccessibilitySettings());
-        } else {
-            dialog.setPositiveButton(R.string.home_redirect_open_settings, (d, which) -> openAccessibilitySettings());
-        }
-        showPrompt(dialog);
     }
 
     private void showPrompt(AlertDialog.Builder builder) {
@@ -166,8 +71,6 @@ public final class HomeScreenSetup {
     public void saveState(Bundle outState) {
         outState.putBoolean(STATE_AWAITING_ROLE, awaitingRoleResult);
         outState.putBoolean(STATE_AWAITING_SETTINGS, awaitingSettingsResult);
-        outState.putBoolean(STATE_AWAITING_REDIRECT_ENABLE, awaitingRedirectEnable);
-        outState.putLong(STATE_REDIRECT_TEST_DEADLINE, redirectTestDeadline);
     }
 
     public void showFirstRunPrompt() {
@@ -236,49 +139,27 @@ public final class HomeScreenSetup {
             awaitingSettingsResult = false;
             showSelectionResult();
         }
-        if (awaitingRedirectEnable) {
-            awaitingRedirectEnable = false;
-            if (HomeRedirectService.isEnabled(activity)) showRedirectSettings();
-            else showRedirectFailure(R.string.home_redirect_not_enabled);
-        }
     }
 
     private void showSelectionResult() {
         if (activity.isFinishing() || activity.isDestroyed()) return;
         if (isDefaultHome()) {
-            boolean canRedirect = HomeRedirectService.canConfigure(activity);
-            AlertDialog.Builder dialog = new AlertDialog.Builder(activity)
+            showPrompt(new AlertDialog.Builder(activity)
                     .setTitle(R.string.home_selection_saved)
-                    .setMessage(canRedirect ? R.string.home_selection_check_google_tv : R.string.home_selection_check)
-                    .setNegativeButton(android.R.string.ok, null);
-            if (canRedirect) {
-                dialog.setPositiveButton(R.string.home_redirect_title, (d, which) -> showRedirectSettings());
-            }
-            showPrompt(dialog);
+                    .setMessage(R.string.home_selection_check)
+                    .setPositiveButton(android.R.string.ok, null));
             return;
         }
-        AlertDialog.Builder dialog = new AlertDialog.Builder(activity)
+        showPrompt(new AlertDialog.Builder(activity)
                 .setTitle("Домашній екран ще не змінено")
-                .setNegativeButton("Пізніше", null);
-        if (HomeRedirectService.canConfigure(activity)) {
-            dialog.setMessage(R.string.home_redirect_offer)
-                    .setPositiveButton(R.string.home_redirect_title, (d, which) -> showRedirectSettings())
-                    .setNeutralButton("Налаштування HOME", (d, which) -> openSystemSettings());
-        } else {
-            dialog.setMessage("Android поки не відкриває Okti TV як домашній екран. "
-                            + "У налаштуваннях домашнього екрана обери «Okti TV». "
-                            + "Після вибору перевір кнопку Home.")
-                    .setPositiveButton("Налаштування HOME", (d, which) -> openSystemSettings());
-        }
-        showPrompt(dialog);
+                .setMessage("У системних налаштуваннях обери «Okti TV» домашнім екраном і перевір кнопку Home.")
+                .setNegativeButton("Пізніше", null)
+                .setPositiveButton("Налаштування HOME", (d, which) -> openSystemSettings()));
     }
 
     public void close() {
         awaitingRoleResult = false;
         awaitingSettingsResult = false;
-        awaitingRedirectEnable = false;
-        redirectTestDeadline = 0;
-        mainHandler.removeCallbacksAndMessages(null);
         if (prompt != null) {
             prompt.dismiss();
             prompt = null;

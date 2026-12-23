@@ -544,9 +544,22 @@ def pack_one(spec: dict):
 
     src_manifest_dir = os.path.join(SOURCES_OUT, tid)
     os.makedirs(src_manifest_dir, exist_ok=True)
-    manifest_json = json.dumps(manifest, ensure_ascii=False, indent=2)
-    with open(os.path.join(src_manifest_dir, "theme.json"), "w", encoding="utf-8") as f:
-        f.write(manifest_json)
+    src_manifest_path = os.path.join(src_manifest_dir, "theme.json")
+    if os.path.isfile(src_manifest_path):
+        # Preserve curated source manifests (e.g. expanded 20-scene hogwarts, custom effect order/names).
+        with open(src_manifest_path, encoding="utf-8") as f:
+            manifest_json = f.read()
+        manifest = json.loads(manifest_json)
+        spec_preview = next(
+            (scene["image"] for scene in manifest["scenes"]
+             if scene["id"] == manifest["defaults"]["sceneId"]),
+            spec["previewScene"],
+        )
+    else:
+        manifest_json = json.dumps(manifest, ensure_ascii=False, indent=2)
+        with open(src_manifest_path, "w", encoding="utf-8") as f:
+            f.write(manifest_json)
+        spec_preview = spec["previewScene"]
 
     assets_dir = spec["assetsDir"]
     files = collect_assets(assets_dir)
@@ -559,7 +572,7 @@ def pack_one(spec: dict):
     overrides = os.path.join(src_manifest_dir, "overrides")
     if os.path.isdir(overrides):
         files.update(collect_assets(overrides))
-    return pack_manifest(manifest, manifest_json, files, spec["previewScene"])
+    return pack_manifest(manifest, manifest_json, files, spec_preview)
 
 
 def collect_assets(directory):

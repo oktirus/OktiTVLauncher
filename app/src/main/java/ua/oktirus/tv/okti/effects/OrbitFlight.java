@@ -14,7 +14,7 @@ final class OrbitFlight {
     private int trailHead, trailCount;
 
     private boolean positioned;
-    private long epoch, start, duration;
+    private long epoch, start, duration, holdMs, travelMs;
     private float targetX, targetY, targetRadius;
     private float fromX, fromY, fromRadius, fromVx, fromVy, fromVr, lift;
     private float centerX, centerY, centerVx, centerVy, radiusVelocity;
@@ -32,6 +32,11 @@ final class OrbitFlight {
     }
 
     void launch(float cx, float cy, float r, long now, long baseMs, long extraMs, float liftRatio) {
+        launch(cx, cy, r, now, baseMs, extraMs, liftRatio, 0L, 0f);
+    }
+
+    void launch(float cx, float cy, float r, long now, long baseMs, long extraMs, float liftRatio,
+                long takeoffMs, float landingFraction) {
         if (!positioned || r <= 0f) return;
         sample(now);
         fromX = centerX;
@@ -43,6 +48,8 @@ final class OrbitFlight {
         float distance = (float) Math.hypot(cx - fromX, cy - fromY);
         start = now;
         duration = baseMs + Math.min(extraMs, Math.round(65f * distance / r));
+        holdMs = takeoffMs;
+        travelMs = Math.max(1L, duration - holdMs - Math.round(duration * landingFraction));
         lift = Math.min(r * liftRatio, distance * 0.24f);
         setTarget(cx, cy, r);
     }
@@ -86,11 +93,12 @@ final class OrbitFlight {
         progress = 1f;
         centerVx = centerVy = radiusVelocity = transfer = 0f;
         if (duration > 0L && now - start < duration) {
-            float t = Math.max(0f, (now - start) / (float) duration);
-            progress = t;
+            progress = Math.max(0f, (now - start) / (float) duration);
+            // Allow a perched mascot to push off and settle without sliding its feet.
+            float t = Math.min(1f, Math.max(0f, (now - start - holdMs) / (float) travelMs));
             float eased = t * t * (3f - 2f * t);
-            float tangent = t * (1f - t) * (1f - t) * duration;
-            float easedVelocity = 6f * t * (1f - t) / duration;
+            float tangent = t * (1f - t) * (1f - t) * travelMs;
+            float easedVelocity = 6f * t * (1f - t) / travelMs;
             float tangentVelocity = (1f - t) * (1f - 3f * t);
             float arch = 4f * t * (1f - t);
             centerX = fromX + (targetX - fromX) * eased + fromVx * tangent;
@@ -98,7 +106,7 @@ final class OrbitFlight {
             radius = fromRadius + (targetRadius - fromRadius) * eased + fromVr * tangent;
             centerVx = (targetX - fromX) * easedVelocity + fromVx * tangentVelocity;
             centerVy = (targetY - fromY) * easedVelocity + fromVy * tangentVelocity
-                    - 8f * lift * arch * (1f - 2f * t) / duration;
+                    - 8f * lift * arch * (1f - 2f * t) / travelMs;
             radiusVelocity = (targetRadius - fromRadius) * easedVelocity + fromVr * tangentVelocity;
             // Velocity is in pixels/ms; ramp the trail with speed above idle orbital motion.
             transfer = Math.min(1f, 210f * (float) Math.hypot(centerVx, centerVy) / Math.max(1f, radius));

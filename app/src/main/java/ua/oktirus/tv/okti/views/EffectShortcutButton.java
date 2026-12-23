@@ -69,8 +69,10 @@ public class EffectShortcutButton extends LinearLayout {
         addView(dotView, new LayoutParams(dotSize, dotSize));
 
         nameView = new TextView(context);
-        nameView.setTypeface(theme.getUi());
-        nameView.setTextColor(konoha ? 0xffd9d7bf : pal.mutedLight);
+        boolean hogwarts = "hogwarts".equals(theme.descriptor().glyphStyle);
+        nameView.setTypeface(hogwarts ? theme.getUiMedium() : theme.getUi());
+        nameView.setTextColor(konoha ? 0xffd9d7bf : hogwarts ? pal.paper : pal.mutedLight);
+        if (hogwarts) nameView.setShadowLayer(4f, 0f, 1f, 0xcc000000);
         nameView.setTextSize(konoha ? 11f : 11.5f);
         LayoutParams nLp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         int gap = ActiveTheme.dp(context, konoha ? 6 : 7);

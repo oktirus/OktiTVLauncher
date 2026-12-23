@@ -16,6 +16,7 @@ public final class ActiveTheme {
     private final ThemeAssetProvider assets;
 
     private Typeface uiRegular;
+    private Typeface uiMedium;
     private Typeface uiBold;
     private Typeface displayRegular;
     private Typeface displayBold;
@@ -50,6 +51,7 @@ public final class ActiveTheme {
     public ThemeAssetProvider assets() { return assets; }
 
     public synchronized void clearFontCache() {
+        uiMedium = null;
         uiRegular = null;
         uiBold = null;
         displayRegular = null;
@@ -62,6 +64,11 @@ public final class ActiveTheme {
             uiRegular = loadOrFallback(descriptor.uiFontRegular, 0, Typeface.SANS_SERIF);
         }
         return uiRegular;
+    }
+
+    public synchronized Typeface getUiMedium() {
+        if (uiMedium == null) uiMedium = loadOrFallback(descriptor.uiFontRegular, 500, getUiBold());
+        return uiMedium;
     }
 
     public synchronized Typeface getUiBold() {

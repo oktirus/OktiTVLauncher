@@ -3,6 +3,7 @@ package ua.oktirus.tv.okti;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
@@ -24,7 +25,6 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import ua.oktirus.tv.okti.apps.AppManager;
-import ua.oktirus.tv.okti.apps.HomeRedirectService;
 import ua.oktirus.tv.okti.apps.HomeScreenSetup;
 import ua.oktirus.tv.okti.audio.AudioController;
 import ua.oktirus.tv.okti.game.ThemeRunnerView;
@@ -107,13 +107,17 @@ public class MainActivity extends Activity {
     private OutlinedGlyphButton gameButton;
     private OutlinedGlyphButton settingsButton;
     private HeroTitleView heroTitleView;
+    private LinearLayout wideQuote;
     private TextView heroQuoteView;
     private TextView heroAuthorView;
     private OutlinedGlyphButton sceneChoiceBtn;
     private EffectShortcutButton effectShortcutButton;
-    private View dockHeadingRow;
-    private View heroContent;
     private DockView dockView;
+    private boolean compactHome;
+    private boolean pendingHomeResize;
+    private boolean resizingHome;
+    private String resizedDockPackage;
+    private static final String RESIZED_DOCK_PACKAGE = "okti.resizedDockPackage";
 
     private ScenesPanel scenesPanel;
     private EffectsPanel effectsPanel;
@@ -159,6 +163,7 @@ public class MainActivity extends Activity {
         appManager = new AppManager(this, prefs);
         audioController = new AudioController(this, prefs);
         homeSetup = new HomeScreenSetup(this, savedInstanceState);
+        if (savedInstanceState != null) resizedDockPackage = savedInstanceState.getString(RESIZED_DOCK_PACKAGE);
 
         buildRootLayout();
         bindInitialState();
@@ -204,15 +209,29 @@ public class MainActivity extends Activity {
 
         appManager.reloadAppsAsync(this::onAppsInventoryReady);
 
-        if (HomeRedirectService.ACTION_REDIRECTED_HOME.equals(getIntent().getAction())) {
-            homeSetup.onRedirectedHome();
-        }
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration configuration) {
+        super.onConfigurationChanged(configuration);
+        // All themes choose card dimensions at construction. Hogwarts also swaps
+        // the hero hierarchy. Rebuild only after returning from a panel or a game.
+        pendingHomeResize = compactHome != AdaptiveGridHelper.isCompactViewport(this);
+        resizeHomeIfReady();
+    }
+
+    private void resizeHomeIfReady() {
+        if (!pendingHomeResize || resizingHome || isFinishing() || isDestroyed()
+                || isAnyPanelVisible() || ambientOverlay.getVisibility() == View.VISIBLE) return;
+        resizingHome = true;
+        recreate();
     }
 
     private void buildRootLayout() {
         ActiveTheme theme = ActiveTheme.current();
         ThemePalette pal = theme.palette();
         boolean compact = AdaptiveGridHelper.isCompactViewport(this);
+        compactHome = compact;
 
         rootContainer = new FrameLayout(this);
         rootContainer.setBackgroundColor(pal.bg);
@@ -241,7 +260,7 @@ public class MainActivity extends Activity {
         homeShell.setClipToPadding(false);
         homeShell.setElevation(10f);
         int padH = dp(compact ? 24 : 40);
-        int padTop = dp(compact ? 12 : 20);
+        int padTop = dp(!compact ? 20 : "hogwarts".equals(theme.descriptor().glyphStyle) ? 6 : 12);
         int padBottom = dp(compact ? 6 : 8);
         homeShell.setPadding(padH, padTop, padH, padBottom);
 
@@ -449,15 +468,15 @@ public class MainActivity extends Activity {
 
         clockView = new TextView(this);
         clockView.setTextColor(pal.paper);
-        clockView.setTextSize(TypedValue.COMPLEX_UNIT_SP, "hogwarts".equals(style) ? 20 : 18);
+        clockView.setTextSize(TypedValue.COMPLEX_UNIT_SP, compact && "hogwarts".equals(style) ? 20 : 18);
         clockView.setTypeface("hogwarts".equals(style) ? theme.getDisplayBold() : theme.getUiBold());
         clockView.setShadowLayer(6f, 0f, 1f, 0x99000000);
         clockLayout.addView(clockView);
 
         dateView = new TextView(this);
-        dateView.setTextColor(pal.mutedLight);
+        dateView.setTextColor("hogwarts".equals(style) ? pal.paper : pal.mutedLight);
         dateView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
-        dateView.setTypeface(theme.getUi());
+        dateView.setTypeface("hogwarts".equals(style) ? theme.getUiMedium() : theme.getUi());
         dateView.setShadowLayer(4f, 0f, 1f, 0x99000000);
         clockLayout.addView(dateView);
 
@@ -466,7 +485,7 @@ public class MainActivity extends Activity {
         gameButton = new OutlinedGlyphButton(this);
         gameButton.setBorderless(true);
         gameButton.setGlyph(GlyphIconView.Glyph.GAME);
-        gameButton.setIconSize("hogwarts".equals(style) ? 20 : 18);
+        gameButton.setIconSize(compact && "hogwarts".equals(style) ? 20 : 18);
         gameButton.setContentDescription(theme.strings().gameTitle);
         gameButton.setOnClickListener(v -> {
             audioController.playUiSound();
@@ -497,34 +516,53 @@ public class MainActivity extends Activity {
         ActiveTheme theme = ActiveTheme.current();
         ThemePalette pal = theme.palette();
 
+        String style = theme.descriptor().glyphStyle;
+        boolean hogwarts = "hogwarts".equals(style);
+        boolean split = compact && hogwarts;
         LinearLayout hero = new LinearLayout(this);
-        hero.setOrientation(LinearLayout.VERTICAL);
-        hero.setGravity(Gravity.BOTTOM);
+        hero.setOrientation(split ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        hero.setGravity(split ? Gravity.CENTER_VERTICAL : Gravity.BOTTOM);
         hero.setPadding(0, 0, 0, dp(compact ? 4 : 8));
 
         LinearLayout copy = new LinearLayout(this);
         copy.setOrientation(LinearLayout.VERTICAL);
-        heroContent = copy;
-        hero.addView(copy, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        hero.addView(copy, split
+                ? new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.39f)
+                : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         heroTitleView = new HeroTitleView(this);
         heroTitleView.setCompact(compact);
         copy.addView(heroTitleView, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        String style = theme.descriptor().glyphStyle;
-        boolean hogwarts = "hogwarts".equals(style);
+        wideQuote = null;
+        LinearLayout quoteColumn = copy;
+        if (hogwarts && !compact) {
+            wideQuote = new LinearLayout(this);
+            wideQuote.setOrientation(LinearLayout.VERTICAL);
+            copy.addView(wideQuote, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            quoteColumn = wideQuote;
+        }
+        if (split) {
+            quoteColumn = new LinearLayout(this);
+            quoteColumn.setOrientation(LinearLayout.VERTICAL);
+            quoteColumn.setPadding(dp(12), 0, 0, 0);
+            hero.addView(quoteColumn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.61f));
+        }
         boolean naruto = "naruto".equals(style);
 
         heroQuoteView = new TextView(this);
-        heroQuoteView.setTextColor(hogwarts ? pal.mutedLight : (naruto ? Color.parseColor("#d9d7bf") : pal.paper));
+        heroQuoteView.setTextColor(naruto ? Color.parseColor("#d9d7bf") : pal.paper);
         heroQuoteView.setTextSize(TypedValue.COMPLEX_UNIT_SP, compact ? 11.5f : 13f);
-        heroQuoteView.setTypeface(theme.getUi());
-        if (hogwarts) heroQuoteView.setMaxWidth(dp(410));
+        heroQuoteView.setTypeface(hogwarts ? theme.getUiMedium() : theme.getUi());
+        if (hogwarts) {
+            heroQuoteView.setMaxWidth(dp(compact ? 435 : 380));
+            heroQuoteView.setTextSize(TypedValue.COMPLEX_UNIT_SP, compact ? 10.5f : 11.5f);
+        }
         heroQuoteView.setShadowLayer(8f, 0f, 2f, 0xaa000000);
         heroQuoteView.setPadding(0, dp(4), 0, 0);
-        copy.addView(heroQuoteView, new LinearLayout.LayoutParams(
+        quoteColumn.addView(heroQuoteView, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         heroAuthorView = new TextView(this);
@@ -532,11 +570,13 @@ public class MainActivity extends Activity {
         heroAuthorView.setTextSize(TypedValue.COMPLEX_UNIT_SP, compact ? 10.5f : 12f);
         heroAuthorView.setTypeface(theme.getUiBold());
         heroAuthorView.setShadowLayer(6f, 0f, 1f, 0x99000000);
-        heroAuthorView.setPadding(0, dp(hogwarts ? 3 : 2), 0, dp(compact ? 6 : 10));
-        copy.addView(heroAuthorView, new LinearLayout.LayoutParams(
+        heroAuthorView.setPadding(0, dp(split ? 1 : 2), 0, dp(split ? 2 : compact ? 6 : 10));
+        quoteColumn.addView(heroAuthorView, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         sceneChoiceBtn = new OutlinedGlyphButton(this);
+        int pillH = dp(split ? 7 : 10), pillV = dp(split ? 3 : 6);
+        sceneChoiceBtn.setPadding(pillH, pillV, pillH, pillV);
         sceneChoiceBtn.setPill(true);
         sceneChoiceBtn.setGlyph(GlyphIconView.Glyph.SCENES);
         sceneChoiceBtn.setContentDescription(theme.strings().scenesTitle);
@@ -588,7 +628,7 @@ public class MainActivity extends Activity {
             heading.addView(sealBadge, sealLp);
         } else if ("ghibli".equals(style)) {
             heading.setPaddingRelative(dp(9), 0, 0, dp(4));
-            int sealSize = dp(22);
+            int sealSize = dp(18);
 
             FrameLayout sealWrap = new FrameLayout(this);
             GradientDrawable sealBg = new GradientDrawable();
@@ -600,11 +640,11 @@ public class MainActivity extends Activity {
             GlyphIconView sealIcon = new GlyphIconView(this);
             sealIcon.setGlyph(GlyphIconView.Glyph.SEAL);
             sealIcon.setIconColor(pal.accent);
-            sealWrap.addView(sealIcon, new FrameLayout.LayoutParams(dp(14), dp(14), Gravity.CENTER));
+            sealWrap.addView(sealIcon, new FrameLayout.LayoutParams(dp(12), dp(12), Gravity.CENTER));
             LinearLayout.LayoutParams sealLp = new LinearLayout.LayoutParams(sealSize, sealSize);
             sealLp.setMarginEnd(labelStart - heading.getPaddingStart() - sealSize);
             heading.addView(sealWrap, sealLp);
-        } else if ("hogwarts".equals(style)) {
+        } else if (compact && "hogwarts".equals(style)) {
             heading.setPaddingRelative(dp(4), dp(4), 0, dp(4));
             int sealSize = dp(18);
             GlyphIconView sealIcon = new GlyphIconView(this);
@@ -639,11 +679,14 @@ public class MainActivity extends Activity {
         });
         heading.addView(effectShortcutButton);
 
-        dockHeadingRow = heading;
         section.addView(heading);
 
         // Borderless App Dock
         dockView = new DockView(this);
+        dockView.setMotionEnabled(prefs.isMotionEnabled());
+        dockView.setOnFocusedIconReady(focusOverlay::invalidate);
+        // The pinned library sits outside the scrolling row but shares its flight path.
+        focusOverlay.setTargetGroup(dockView);
         dockView.setListener(new DockView.OnDockInteractionListener() {
             @Override
             public void onAppSelected(AppItem app) {
@@ -688,15 +731,16 @@ public class MainActivity extends Activity {
         footer.setOrientation(LinearLayout.HORIZONTAL);
         footer.setGravity(Gravity.CENTER_VERTICAL);
         boolean hogwarts = "hogwarts".equals(theme.descriptor().glyphStyle);
-        footer.setPadding(0, dp(compact ? 6 : (hogwarts ? 12 : 14)), 0, dp(compact ? 2 : 4));
+        footer.setPadding(0, dp(!compact ? 14 : hogwarts ? 2 : 6), 0, dp(compact ? 2 : 4));
 
         TextView guide = new TextView(this);
-        guide.setText(hogwarts
-                ? "↔ обрати  |  OK відкрити  |  Затиснути OK — дії  |  ☰ налаштування"
-                : "↔ обрати  |  OK відкрити  |  ☰ налаштування");
-        guide.setTextColor(pal.muted);
+        String library = theme.strings().archiveLabel.toLowerCase(java.util.Locale.ROOT);
+        guide.setText("↔ обрати  |  ↓ " + library + "  |  OK відкрити  |  "
+                + (hogwarts ? "Затиснути OK — дії  |  " : "") + "☰ налаштування");
+        guide.setTextColor(hogwarts ? pal.paper : pal.muted);
         guide.setTextSize(TypedValue.COMPLEX_UNIT_SP, compact ? 9 : 10);
-        guide.setTypeface(theme.getUi());
+        guide.setTypeface(hogwarts ? theme.getUiMedium() : theme.getUi());
+        if (hogwarts) guide.setShadowLayer(4f, 0f, 1f, 0xcc000000);
         footer.addView(guide, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         resourceLabel = new TextView(this);
@@ -809,7 +853,7 @@ public class MainActivity extends Activity {
 
         if (!isAnyPanelVisible() && ambientOverlay.getVisibility() != View.VISIBLE) {
             dockView.post(() -> {
-                if (!hasHomeControlFocus()) restoreHomeFocus();
+                if (resizedDockPackage != null || !hasHomeControlFocus()) restoreHomeFocus();
             });
         }
     }
@@ -822,7 +866,13 @@ public class MainActivity extends Activity {
     private void restoreHomeFocus() {
         if (isAnyPanelVisible() || ambientOverlay.getVisibility() == View.VISIBLE) return;
         View target = null;
-        if (!coldHomePendingFocus && lastFocusedPackageId != null) {
+        // A default top-bar focus may arrive before the real inventory. Consume the
+        // saved package only once its card can be resolved against that inventory.
+        if (resizedDockPackage != null) {
+            if (!initialInventoryLoaded) return;
+            target = dockView.getCardForPackage(resizedDockPackage);
+            resizedDockPackage = null;
+        } else if (!coldHomePendingFocus && lastFocusedPackageId != null) {
             target = dockView.getCardForPackage(lastFocusedPackageId);
         }
         if (target == null) {
@@ -880,17 +930,36 @@ public class MainActivity extends Activity {
             focusOverlay.trimMemoryToCurrentEffect();
         }
         syncFocusOverlayZOrder(tech.getId());
-        if (dockHeadingRow != null) {
-            focusOverlay.setFlightCeilingView(dockHeadingRow);
-            boolean compact = AdaptiveGridHelper.isCompactViewport(this);
-            boolean owl = "owl_post".equals(tech.getId());
-            int lift = compact ? 25 : 39;
-            int heroClearance = compact ? 14 : 20;
-            dockHeadingRow.setTranslationY(owl ? -dp(lift) : 0f);
-            // Give the larger owl a clear space above the dock without crowding the scene picker.
-            heroContent.setTranslationY(owl ? -dp(heroClearance) : 0f);
+        boolean owl = "owl_post".equals(tech.getId());
+        dockView.setPerchedOwl(owl);
+        LinearLayout.LayoutParams dock = (LinearLayout.LayoutParams) dockView.getLayoutParams();
+        int clearance = owl && "hogwarts".equals(ActiveTheme.current().descriptor().glyphStyle)
+                ? dp(compactHome ? 44 : 70) : 0;
+        if (wideQuote != null) arrangeOwlQuote(owl);
+        if (dock.topMargin != clearance) {
+            dock.topMargin = clearance;
+            dockView.setLayoutParams(dock);
         }
         effectShortcutButton.setTechnique(tech.getName(), tech.getAccentColor());
+    }
+
+    // Move only the quote, preserving focus and the existing scene button when switching spells.
+    private void arrangeOwlQuote(boolean besideTitle) {
+        LinearLayout copy = (LinearLayout) heroTitleView.getParent();
+        LinearLayout hero = (LinearLayout) copy.getParent();
+        if ((wideQuote.getParent() == hero) == besideTitle) return;
+        ((LinearLayout) wideQuote.getParent()).removeView(wideQuote);
+        hero.setOrientation(besideTitle ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        hero.setGravity(besideTitle ? Gravity.CENTER_VERTICAL : Gravity.BOTTOM);
+        int wrap = ViewGroup.LayoutParams.WRAP_CONTENT;
+        int fill = ViewGroup.LayoutParams.MATCH_PARENT;
+        if (besideTitle) {
+            copy.setLayoutParams(new LinearLayout.LayoutParams(0, fill, 0.46f));
+            hero.addView(wideQuote, new LinearLayout.LayoutParams(0, wrap, 0.54f));
+        } else {
+            copy.setLayoutParams(new LinearLayout.LayoutParams(fill, fill));
+            copy.addView(wideQuote, 1, new LinearLayout.LayoutParams(wrap, wrap));
+        }
     }
 
     private boolean isEffectsPanelOpen() {
@@ -971,6 +1040,7 @@ public class MainActivity extends Activity {
         if (ambientOverlay != null) ambientOverlay.hideQuietly();
         homeShell.setVisibility(View.VISIBLE);
         resetIdleTimer();
+        resizeHomeIfReady();
         dockView.post(this::restoreHomeFocus);
         if (themeAutoUpdateController != null) themeAutoUpdateController.onHomeAvailable();
     }
@@ -1032,6 +1102,8 @@ public class MainActivity extends Activity {
         backgroundView.setDecorPaused(false);
         dockView.post(() -> {
             if (isAnyPanelVisible() || ambientOverlay.getVisibility() == View.VISIBLE) return;
+            resizeHomeIfReady();
+            if (resizingHome) return;
             if (opener != null && opener.isAttachedToWindow() && opener.requestFocus()) {
                 coldHomePendingFocus = false;
                 return;
@@ -1148,8 +1220,7 @@ public class MainActivity extends Activity {
             scenesPanel.setListener(new ScenesPanel.OnSceneSelectedListener() {
                 @Override public void onSceneSelected(Scene scene) {
                     applyScene(scene);
-                    if (isNarutoTheme()) closeAllPanels();
-                    else scenesPanel.rebuild(scene.getId());
+                    closeAllPanels();
                     scheduleSceneRotation();
                     audioController.playUiSound();
                 }
@@ -1261,7 +1332,7 @@ public class MainActivity extends Activity {
 
     private void openAppContextMenu(AppItem app) {
         boolean fromLibrary = isPanelOpen(libraryPanel);
-        libraryContextPackage = isNarutoTheme() && fromLibrary ? app.getPackageName() : null;
+        libraryContextPackage = fromLibrary ? app.getPackageName() : null;
         if (contextMenuPanel == null) {
             contextMenuPanel = new AppContextMenuPanel(this);
             contextMenuPanel.setListener(new AppContextMenuPanel.OnContextActionListener() {
@@ -1335,12 +1406,12 @@ public class MainActivity extends Activity {
                 @Override public void onMotionChanged(boolean enabled) {
                     backgroundView.setMotionEnabled(enabled);
                     focusOverlay.setMotionEnabled(enabled);
+                    dockView.setMotionEnabled(enabled);
                 }
                 @Override public void onRotationChanged(int seconds) { scheduleSceneRotation(); }
                 @Override public void onIdleChanged(int seconds) { resetIdleTimer(); }
                 @Override public void onSystemSettingsRequested(String target) { appManager.openSettings(target); }
                 @Override public void onHomeScreenRequested() { homeSetup.openSelection(); }
-                @Override public void onHomeRedirectRequested() { homeSetup.showRedirectSettings(); }
                 @Override public void onUpdatesRequested() { updateController.checkManually(); }
                 @Override public void onAboutRequested() {
                     new android.app.AlertDialog.Builder(MainActivity.this)
@@ -1362,7 +1433,7 @@ public class MainActivity extends Activity {
             });
         }
         settingsPanel.refreshState();
-        settingsPanel.updateHomeStatus(homeSetup.isDefaultHome(), HomeRedirectService.isEnabled(this));
+        settingsPanel.updateHomeStatus(homeSetup.isDefaultHome());
         settingsPanel.updateAvailableVersion(pendingAvailableUpdate);
         showPanel(settingsPanel);
         settingsPanel.focusInitial();
@@ -1420,15 +1491,12 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        boolean redirected = HomeRedirectService.ACTION_REDIRECTED_HOME.equals(intent.getAction());
-        if (redirected) {
-            homeSetup.onRedirectedHome();
-        }
-        if (redirected || (Intent.ACTION_MAIN.equals(intent.getAction()) && intent.hasCategory(Intent.CATEGORY_HOME))) {
+        if (Intent.ACTION_MAIN.equals(intent.getAction()) && intent.hasCategory(Intent.CATEGORY_HOME)) {
             updateController.cancel();
             audioController.cancelPendingLaunch();
             toastOverlay.clear();
             homePanelOpener = null;
+            resizedDockPackage = null;
             lastFocusedPackageId = null;
             coldHomePendingFocus = true;
             closeAllPanels();
@@ -1519,6 +1587,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
+        if (resizingHome) outState.putString(RESIZED_DOCK_PACKAGE, lastFocusedPackageId);
         if (homeSetup != null) homeSetup.saveState(outState);
     }
 
@@ -1584,7 +1653,7 @@ public class MainActivity extends Activity {
             resetIdleTimer();
             if (keyCode == KeyEvent.KEYCODE_MENU) {
                 if (event.getRepeatCount() != 0) return true;
-                if (isNarutoTheme() && isPanelOpen(contextMenuPanel)) {
+                if (isPanelOpen(contextMenuPanel)) {
                     closeAppContextMenu();
                     return true;
                 }

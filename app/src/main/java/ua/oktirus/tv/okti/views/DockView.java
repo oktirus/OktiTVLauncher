@@ -23,15 +23,14 @@ import ua.oktirus.tv.okti.theme.ThemePalette;
 
 import java.io.InputStream;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * 1:1 recreation of the original borderless TV DockView across Naruto, Ghibli, and Hogwarts:
- * HorizontalScrollView with large free-form 116dp icons (no card boxes/borders),
- * 13sp bold title + 10sp muted subtitle turning gold on focus, and gentle icon lift + scale.
+ * Scrollable favorites with a fixed library shortcut.
  */
-public class DockView extends HorizontalScrollView {
+public class DockView extends LinearLayout {
     public interface OnDockInteractionListener {
         void onAppSelected(AppItem app);
         void onAppLongPressed(AppItem app);
@@ -40,7 +39,16 @@ public class DockView extends HorizontalScrollView {
     }
 
     private final LinearLayout container;
-    private final Map<String, Bitmap> iconCache = new HashMap<>();
+    private final HorizontalScrollView favoritesScroll;
+    // Eviction drops only the cache reference. A mounted ImageView can still own the bitmap.
+    private final Map<String, Bitmap> iconCache = new LinkedHashMap<>(32, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<String, Bitmap> eldest) {
+            return size() > 24;
+        }
+    };
+    private boolean motionEnabled = true;
+    private boolean perchedOwl;
+    private Runnable onFocusedIconReady;
     private final Map<String, View> cardByPackage = new HashMap<>();
     private final android.os.Handler iconHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final java.util.concurrent.ExecutorService iconExecutor = java.util.concurrent.Executors.newSingleThreadExecutor();
@@ -57,50 +65,78 @@ public class DockView extends HorizontalScrollView {
 
     public DockView(Context context, AttributeSet attrs) {
         super(context, attrs);
-        setHorizontalScrollBarEnabled(false);
-        setFillViewport(true);
-        setOverScrollMode(OVER_SCROLL_NEVER);
-        setClipChildren(false);
+        setOrientation(HORIZONTAL);
+        setGravity(Gravity.CENTER);
         setClipToPadding(false);
         setFocusable(false);
         setFocusableInTouchMode(false);
         setDescendantFocusability(FOCUS_AFTER_DESCENDANTS);
         setPadding(0, 0, 0, 0);
 
+        favoritesScroll = new HorizontalScrollView(context);
+        favoritesScroll.setHorizontalScrollBarEnabled(false);
+        favoritesScroll.setFillViewport(true);
+        favoritesScroll.setOverScrollMode(OVER_SCROLL_NEVER);
+        favoritesScroll.setFocusable(false);
+        favoritesScroll.setDescendantFocusability(FOCUS_AFTER_DESCENDANTS);
+        addView(favoritesScroll, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+
         container = new LinearLayout(context);
         container.setOrientation(LinearLayout.HORIZONTAL);
         container.setGravity(Gravity.CENTER);
         container.setClipChildren(false);
         container.setClipToPadding(false);
-        addView(container, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        favoritesScroll.addView(container, new HorizontalScrollView.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
     public void setListener(OnDockInteractionListener listener) {
         this.listener = listener;
     }
 
+    public void setMotionEnabled(boolean enabled) {
+        motionEnabled = enabled;
+        favoritesScroll.setSmoothScrollingEnabled(enabled);
+    }
+
+    public void setPerchedOwl(boolean enabled) {
+        perchedOwl = enabled;
+    }
+
+    public void setOnFocusedIconReady(Runnable callback) {
+        onFocusedIconReady = callback;
+    }
+
+    private void refreshStaticFocus(ImageView icon) {
+        if (!motionEnabled && onFocusedIconReady != null
+                && icon.getParent() instanceof View card && card.isFocused()) onFocusedIconReady.run();
+    }
+
     @Override
-    public boolean executeKeyEvent(KeyEvent event) {
-        int key = event.getKeyCode();
-        if ("midnight".equals(ActiveTheme.current().descriptor().id)
-                && event.getAction() == KeyEvent.ACTION_DOWN && event.hasNoModifiers()
-                && (key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT)) {
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event.getAction() == KeyEvent.ACTION_DOWN && event.hasNoModifiers()) {
             View current = findFocus();
-            if (current != null && current.getParent() == container) {
-                int direction = key == KeyEvent.KEYCODE_DPAD_LEFT ? View.FOCUS_LEFT : View.FOCUS_RIGHT;
-                View next = current.focusSearch(direction);
-                // Handle dock-to-dock moves here so ViewRoot doesn't add a system click to the bell.
-                if (next != null && next != current && next.getParent() == container
-                        && next.requestFocus(direction)) return true;
+            if (current != null && (current == archiveCard || current.getParent() == container)) {
+                int nextId = switch (event.getKeyCode()) {
+                    case KeyEvent.KEYCODE_DPAD_LEFT -> current.getNextFocusLeftId();
+                    case KeyEvent.KEYCODE_DPAD_RIGHT -> current.getNextFocusRightId();
+                    case KeyEvent.KEYCODE_DPAD_DOWN -> current.getNextFocusDownId();
+                    default -> View.NO_ID;
+                };
+                // Move focus even when the next card is outside the scroll viewport.
+                View next = current == archiveCard && event.getKeyCode() == KeyEvent.KEYCODE_DPAD_LEFT
+                        ? lastVisibleCard() : findViewById(nextId);
+                if (next != null && (next == current || next.requestFocus())) return true;
             }
         }
-        return super.executeKeyEvent(event);
+        return super.dispatchKeyEvent(event);
     }
 
     public void setApps(List<AppItem> apps) {
         suppressFocusCallbacks = true;
         iconLoadGen++;
         container.removeAllViews();
+        if (archiveCard != null) removeView(archiveCard);
         cardByPackage.clear();
 
         Context ctx = getContext();
@@ -118,7 +154,8 @@ public class DockView extends HorizontalScrollView {
         }
 
         archiveCard = buildArchiveCard(ctx, cardWidth);
-        container.addView(archiveCard);
+        addView(archiveCard);
+        favoritesScroll.setVisibility(container.getChildCount() == 0 ? GONE : VISIBLE);
 
         wireHorizontalFocus();
         suppressFocusCallbacks = false;
@@ -126,7 +163,8 @@ public class DockView extends HorizontalScrollView {
 
     private int computeCardWidth(int availableWidthPx, int itemCount) {
         Context ctx = getContext();
-        int count = Math.max(1, itemCount);
+        // Keep cards sized for one screen even when the list is longer.
+        int count = Math.max(1, Math.min(7, itemCount));
         boolean compact = ctx.getResources().getDisplayMetrics().widthPixels
                 / Math.max(1f, ctx.getResources().getDisplayMetrics().density) < 840f;
         int outerPad = ActiveTheme.dp(ctx, compact ? 48 : 80);
@@ -135,32 +173,36 @@ public class DockView extends HorizontalScrollView {
         int marginTotalPx = ActiveTheme.dp(ctx, compact ? 8 : 12) * count;
         int netWidth = Math.max(0, availWidth - marginTotalPx);
         int perCard = netWidth / count;
-        int minW = ActiveTheme.dp(ctx, compact ? 88 : 112);
+        int minW = ActiveTheme.dp(ctx, compact
+                ? ("hogwarts".equals(ActiveTheme.current().descriptor().glyphStyle) ? 74 : 88) : 112);
         int maxW = ActiveTheme.dp(ctx, compact ? 150 : 210);
         return Math.max(minW, Math.min(maxW, perCard));
     }
 
     @Override
-    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
-        super.onSizeChanged(w, h, oldw, oldh);
-        if (w > 0 && container.getChildCount() > 0) {
-            int newW = computeCardWidth(w, container.getChildCount());
+    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        int width = MeasureSpec.getSize(widthMeasureSpec);
+        if (width > 0 && archiveCard != null) {
+            int newW = computeCardWidth(width, container.getChildCount() + 1);
             if (newW != computedCardWidth) {
                 computedCardWidth = newW;
                 for (int i = 0; i < container.getChildCount(); i++) {
-                    View child = container.getChildAt(i);
-                    ViewGroup.LayoutParams lp = child.getLayoutParams();
-                    if (lp != null && lp.width != newW) {
-                        lp.width = newW;
-                        child.setLayoutParams(lp);
-                    }
+                    View card = container.getChildAt(i);
+                    card.getLayoutParams().width = newW;
+                    card.forceLayout();
                 }
+                archiveCard.getLayoutParams().width = newW;
+                archiveCard.forceLayout();
+                container.forceLayout();
+                favoritesScroll.forceLayout();
             }
         }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
     }
 
     private void wireHorizontalFocus() {
         int count = container.getChildCount();
+        archiveCard.setId(View.generateViewId());
         for (int i = 0; i < count; i++) {
             View card = container.getChildAt(i);
             if (card.getId() == View.NO_ID) card.setId(View.generateViewId());
@@ -168,13 +210,27 @@ public class DockView extends HorizontalScrollView {
         for (int i = 0; i < count; i++) {
             View card = container.getChildAt(i);
             card.setNextFocusLeftId(i > 0 ? container.getChildAt(i - 1).getId() : card.getId());
-            card.setNextFocusRightId(i + 1 < count ? container.getChildAt(i + 1).getId() : card.getId());
-            card.setNextFocusDownId(card.getId());
+            card.setNextFocusRightId(i + 1 < count ? container.getChildAt(i + 1).getId() : archiveCard.getId());
+            card.setNextFocusDownId(archiveCard.getId());
         }
+        archiveCard.setNextFocusRightId(archiveCard.getId());
+        archiveCard.setNextFocusDownId(archiveCard.getId());
+    }
+
+    /** The card shown next to the library at the current scroll position. */
+    private View lastVisibleCard() {
+        int edge = favoritesScroll.getScrollX() + favoritesScroll.getWidth() - container.getLeft();
+        for (int i = container.getChildCount() - 1; i >= 0; i--) {
+            View card = container.getChildAt(i);
+            // Half a card reads as the neighbour, a sliver at the edge does not.
+            if (edge - card.getLeft() >= card.getWidth() / 3) return card;
+        }
+        return archiveCard;
     }
 
     /** Wires deterministic D-pad UP navigation for EVERY dock card (left side -> scene pill, right side -> effects shortcut). */
     public void wireUpNavigation(int leftUpId, int rightUpId) {
+        if (archiveCard != null && rightUpId != View.NO_ID) archiveCard.setNextFocusUpId(rightUpId);
         int count = container.getChildCount();
         int split = Math.max(1, (count + 1) / 2);
         for (int i = 0; i < count; i++) {
@@ -212,16 +268,17 @@ public class DockView extends HorizontalScrollView {
         card.setGravity(Gravity.CENTER_HORIZONTAL);
         card.setClipChildren(false);
         card.setClipToPadding(false);
-        card.setPadding(ActiveTheme.dp(ctx, 8), ActiveTheme.dp(ctx, 6),
-                ActiveTheme.dp(ctx, 8), ActiveTheme.dp(ctx, 6));
         card.setTag(app.getPackageName());
+        boolean compactHogwarts = compact && "hogwarts".equals(theme.descriptor().glyphStyle);
+        int inset = compactHogwarts ? 0 : ActiveTheme.dp(ctx, 8);
+        card.setPadding(inset, ActiveTheme.dp(ctx, 6), inset, ActiveTheme.dp(ctx, 6));
 
         int marginH = ActiveTheme.dp(ctx, compact ? 4 : 6);
         LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(cardWidth, ViewGroup.LayoutParams.WRAP_CONTENT);
         cardLp.setMargins(marginH, 0, marginH, 0);
         card.setLayoutParams(cardLp);
 
-        int iconSize = ActiveTheme.dp(ctx, compact ? 84 : 116);
+        int iconSize = ActiveTheme.dp(ctx, compactHogwarts ? 72 : compact ? 84 : 116);
         ImageView iconView = new ImageView(ctx);
         iconView.setScaleType(ImageView.ScaleType.FIT_CENTER);
 
@@ -240,7 +297,7 @@ public class DockView extends HorizontalScrollView {
         TextView nameView = new TextView(ctx);
         nameView.setText(app.getName());
         nameView.setTypeface(theme.getUiBold());
-        nameView.setTextSize(TypedValue.COMPLEX_UNIT_SP, compact ? 12 : 13);
+        nameView.setTextSize(TypedValue.COMPLEX_UNIT_SP, compactHogwarts ? 10 : compact ? 12 : 13);
         nameView.setTextColor(pal.paper);
         nameView.setGravity(Gravity.CENTER);
         nameView.setSingleLine(true);
@@ -251,10 +308,11 @@ public class DockView extends HorizontalScrollView {
 
         TextView descView = new TextView(ctx);
         String desc = app.getDescription() != null && !app.getDescription().isEmpty() ? app.getDescription() : "Застосунок";
-        descView.setText(desc);
-        descView.setTypeface(theme.getUi());
+        boolean hogwarts = "hogwarts".equals(theme.descriptor().glyphStyle);
+        descView.setText(hogwarts ? shortDescription(app.getKind(), desc) : desc);
+        descView.setTypeface(hogwarts ? theme.getUiMedium() : theme.getUi());
         descView.setTextSize(TypedValue.COMPLEX_UNIT_SP, compact ? 9 : 10);
-        descView.setTextColor(pal.muted);
+        descView.setTextColor(hogwarts ? 0xffc4d4df : pal.muted);
         descView.setGravity(Gravity.CENTER);
         descView.setSingleLine(true);
         descView.setEllipsize(TextUtils.TruncateAt.END);
@@ -294,16 +352,17 @@ public class DockView extends HorizontalScrollView {
         card.setGravity(Gravity.CENTER_HORIZONTAL);
         card.setClipChildren(false);
         card.setClipToPadding(false);
-        card.setPadding(ActiveTheme.dp(ctx, 8), ActiveTheme.dp(ctx, 6),
-                ActiveTheme.dp(ctx, 8), ActiveTheme.dp(ctx, 6));
         card.setTag("__archive__");
+        boolean compactHogwarts = compact && "hogwarts".equals(theme.descriptor().glyphStyle);
+        int inset = compactHogwarts ? 0 : ActiveTheme.dp(ctx, 8);
+        card.setPadding(inset, ActiveTheme.dp(ctx, 6), inset, ActiveTheme.dp(ctx, 6));
 
         int marginH = ActiveTheme.dp(ctx, compact ? 4 : 6);
         LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(cardWidth, ViewGroup.LayoutParams.WRAP_CONTENT);
         cardLp.setMargins(marginH, 0, marginH, 0);
         card.setLayoutParams(cardLp);
 
-        int iconSize = ActiveTheme.dp(ctx, compact ? 84 : 116);
+        int iconSize = ActiveTheme.dp(ctx, compactHogwarts ? 72 : compact ? 84 : 116);
         ImageView iconView = new ImageView(ctx);
         iconView.setScaleType(ImageView.ScaleType.FIT_CENTER);
 
@@ -313,7 +372,7 @@ public class DockView extends HorizontalScrollView {
         TextView nameView = new TextView(ctx);
         nameView.setText(theme.strings().archiveLabel);
         nameView.setTypeface(theme.getUiBold());
-        nameView.setTextSize(TypedValue.COMPLEX_UNIT_SP, compact ? 12 : 13);
+        nameView.setTextSize(TypedValue.COMPLEX_UNIT_SP, compactHogwarts ? 10 : compact ? 12 : 13);
         nameView.setTextColor(pal.paper);
         nameView.setGravity(Gravity.CENTER);
         nameView.setSingleLine(true);
@@ -323,10 +382,11 @@ public class DockView extends HorizontalScrollView {
         card.addView(nameView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         TextView descView = new TextView(ctx);
-        descView.setText(theme.strings().archiveSubtitle);
-        descView.setTypeface(theme.getUi());
+        boolean hogwarts = "hogwarts".equals(theme.descriptor().glyphStyle);
+        descView.setText(hogwarts && compact ? "Усі програми" : theme.strings().archiveSubtitle);
+        descView.setTypeface(hogwarts ? theme.getUiMedium() : theme.getUi());
         descView.setTextSize(TypedValue.COMPLEX_UNIT_SP, compact ? 9 : 10);
-        descView.setTextColor(pal.muted);
+        descView.setTextColor(hogwarts ? 0xffc4d4df : pal.muted);
         descView.setGravity(Gravity.CENTER);
         descView.setSingleLine(true);
         descView.setEllipsize(TextUtils.TruncateAt.END);
@@ -337,7 +397,6 @@ public class DockView extends HorizontalScrollView {
         card.setOnFocusChangeListener((v, hasFocus) -> {
             applyFocusVisual(iconView, nameView, descView, hasFocus);
             if (hasFocus) {
-                centerCard(card);
                 if (listener != null) {
                     listener.onCardFocused(card, "__archive__", !suppressFocusCallbacks);
                 }
@@ -355,12 +414,44 @@ public class DockView extends HorizontalScrollView {
         return card;
     }
 
+    private static String shortDescription(String kind, String fallback) {
+        return switch (kind == null ? "" : kind) {
+            case "kyivstar" -> "Телеканали";
+            case "megogo" -> "Кіно й спорт";
+            case "sweettv" -> "ТБ і кіно";
+            case "youtube", "smarttube" -> "Відео";
+            case "spotify" -> "Музика";
+            case "tvbro" -> "Браузер";
+            case "xplore", "sendfiles" -> "Файли";
+            case "jellyfin" -> "Медіатека";
+            case "livetv" -> "Ефір";
+            case "settings" -> "Параметри";
+            case "playstore" -> "Магазин";
+            case "playgames" -> "Ігри";
+            case "primevideo", "lampa", "uakino" -> "Кіно";
+            case "disneyplus" -> "Анімація";
+            default -> fallback;
+        };
+    }
+
     private void applyFocusVisual(ImageView iconView, TextView nameView, TextView descView, boolean hasFocus) {
         ThemePalette pal = ActiveTheme.current().palette();
         float targetScale = hasFocus ? 1.05f : 1.0f;
         float targetTy = hasFocus ? -ActiveTheme.dp(getContext(), 6) : 0f;
-        iconView.animate().scaleX(targetScale).scaleY(targetScale).translationY(targetTy).setDuration(150).start();
-        if ("naruto".equals(ActiveTheme.current().descriptor().id)) {
+        iconView.animate().cancel();
+        if (motionEnabled) {
+            // Hold the previous perch through push-off. The new name highlights immediately.
+            iconView.animate().setStartDelay(perchedOwl && !hasFocus ? 150L : 0L)
+                    .scaleX(targetScale).scaleY(targetScale).translationY(targetTy).setDuration(150).start();
+        } else {
+            iconView.setScaleX(targetScale);
+            iconView.setScaleY(targetScale);
+            iconView.setTranslationY(targetTy);
+        }
+        if ("hogwarts".equals(ActiveTheme.current().descriptor().glyphStyle)) {
+            nameView.setTextColor(hasFocus ? pal.gold : pal.paper);
+            descView.setTextColor(hasFocus ? pal.paper : 0xffc4d4df);
+        } else if ("naruto".equals(ActiveTheme.current().descriptor().id)) {
             nameView.setTextColor(0xfffff3d0);
             descView.setTextColor(hasFocus ? 0xffc8cbb6 : 0xffa8b8b0);
         } else {
@@ -371,8 +462,11 @@ public class DockView extends HorizontalScrollView {
     }
 
     private void centerCard(View card) {
-        int scrollX = card.getLeft() - (getWidth() - card.getWidth()) / 2;
-        if (getWidth() > 0) smoothScrollTo(Math.max(0, scrollX), 0);
+        int width = favoritesScroll.getWidth();
+        int scrollX = card.getLeft() - (width - card.getWidth()) / 2;
+        if (width <= 0) return;
+        if (motionEnabled) favoritesScroll.smoothScrollTo(Math.max(0, scrollX), 0);
+        else favoritesScroll.scrollTo(Math.max(0, scrollX), 0);
     }
 
     private Bitmap createMonogramBitmap(Context ctx, String name, int sizePx) {
@@ -479,6 +573,7 @@ public class DockView extends HorizontalScrollView {
                     if (result != null && result != existing && !result.isRecycled()) result.recycle();
                     target.setPadding(0, 0, 0, 0);
                     target.setImageBitmap(existing);
+                    refreshStaticFocus(target);
                     return;
                 }
                 iconCache.put(assetPath, result);
@@ -488,6 +583,7 @@ public class DockView extends HorizontalScrollView {
                 } else {
                     fallback.run();
                 }
+                refreshStaticFocus(target);
             });
         });
         } catch (java.util.concurrent.RejectedExecutionException ignored) {}
@@ -530,6 +626,7 @@ public class DockView extends HorizontalScrollView {
                 if (existing != null && !existing.isRecycled()) {
                     if (result != null && result != existing && !result.isRecycled()) result.recycle();
                     target.setImageBitmap(existing);
+                    refreshStaticFocus(target);
                     return;
                 }
                 iconCache.put(key, result);
@@ -538,6 +635,7 @@ public class DockView extends HorizontalScrollView {
                 } else {
                     fallback.run();
                 }
+                refreshStaticFocus(target);
             });
         });
         } catch (java.util.concurrent.RejectedExecutionException ignored) {}
@@ -548,6 +646,7 @@ public class DockView extends HorizontalScrollView {
         iconHandler.removeCallbacksAndMessages(null);
         container.removeAllViews();
         cardByPackage.clear();
+        if (archiveCard != null) removeView(archiveCard);
         archiveCard = null;
         for (Bitmap bmp : iconCache.values()) {
             if (bmp != null && !bmp.isRecycled()) bmp.recycle();
@@ -557,6 +656,7 @@ public class DockView extends HorizontalScrollView {
 
     public void release() {
         disposed = true;
+        onFocusedIconReady = null;
         iconExecutor.shutdownNow();
         clearCache();
     }

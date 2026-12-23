@@ -26,6 +26,7 @@ public class HeroTitleView extends View {
     private String line1 = "";
     private String line2 = "";
     private boolean compact = false;
+    private float topInset;
 
     public HeroTitleView(Context context) {
         this(context, null);
@@ -93,16 +94,18 @@ public class HeroTitleView extends View {
         float baseDp;
         if ("naruto".equals(style)) baseDp = compact ? 52f : 78f;
         else if ("ghibli".equals(style)) baseDp = compact ? 50f : 76f;
-        else if ("hogwarts".equals(style)) baseDp = compact ? 48f : 74f;
-        else baseDp = compact ? 44f : 62f;
+        // These faces run almost twice as wide as Caveat, so they are set smaller with looser lines.
+        else if ("hogwarts".equals(style)) baseDp = compact ? 48f : 52f;
+        else baseDp = compact ? 44f : 56f;
 
         float textSize = ActiveTheme.dp(getContext(), baseDp);
-        float lineHeight = line2.isEmpty() ? 1.15f : ("hogwarts".equals(style) ? 1.98f : 1.95f);
+        float lineHeight = line2.isEmpty() ? 1.15f : ("hogwarts".equals(style) ? 1.12f : 1.09f) + lineStep(style);
         int height = resolveSize((int) (textSize * lineHeight), heightMeasureSpec);
         textSize = Math.min(textSize, height / lineHeight);
 
         line1Paint.setTextSize(textSize);
         line2Paint.setTextSize("hogwarts".equals(style) ? textSize * 0.98f : textSize);
+        topInset = 0f;
 
         line1Paint.getTextBounds(line1, 0, line1.length(), bounds1);
         if (!line2.isEmpty()) {
@@ -111,9 +114,28 @@ public class HeroTitleView extends View {
             bounds2.setEmpty();
         }
 
+        if (MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED) {
+            // Leave the wallpaper its side of the screen even under the longest title.
+            int available = Math.min(MeasureSpec.getSize(widthMeasureSpec) - ActiveTheme.dp(getContext(), 12),
+                    ActiveTheme.dp(getContext(), 400));
+            int required = Math.max(bounds1.right, bounds2.right);
+            if (available > 0 && required > available) {
+                float full = textSize;
+                textSize *= (float) available / required;
+                topInset = (full - textSize) * lineHeight / 2f;
+                line1Paint.setTextSize(textSize);
+                line2Paint.setTextSize("hogwarts".equals(style) ? textSize * 0.98f : textSize);
+            }
+        }
         int extraW = ActiveTheme.dp(getContext(), "hogwarts".equals(style) ? 44 : 32);
         int width = (int) (Math.max(bounds1.width(), bounds2.width()) + extraW);
         setMeasuredDimension(resolveSize(width, widthMeasureSpec), height);
+    }
+
+    /** Distance between the two baselines in text sizes. */
+    private float lineStep(String style) {
+        if (compact || "naruto".equals(style) || "ghibli".equals(style)) return 0.86f;
+        return "hogwarts".equals(style) ? 1f : 1.08f;
     }
 
     @Override
@@ -122,12 +144,12 @@ public class HeroTitleView extends View {
         String style = ActiveTheme.current().descriptor().glyphStyle;
         boolean hogwarts = "hogwarts".equals(style);
         float textSize = line1Paint.getTextSize();
-        float y1 = textSize * 0.88f;
+        float y1 = topInset + textSize * 0.88f;
 
         canvas.drawText(line1, ActiveTheme.dp(getContext(), hogwarts ? 2 : 4), y1, line1Paint);
 
         if (!line2.isEmpty()) {
-            float y2 = y1 + textSize * 0.86f;
+            float y2 = y1 + textSize * lineStep(style);
             if (hogwarts) {
                 canvas.drawText(line2, ActiveTheme.dp(getContext(), 6), y2, line2Paint);
             } else {

@@ -423,6 +423,7 @@ public class OktiUiRenderTest {
 
         ShadowChoreographer.setPaused(true);
         Context app = RuntimeEnvironment.getApplication();
+        java.util.Map<String, List<List<String>>> menus = new java.util.HashMap<>();
 
         for (String themeId : List.of("naruto", "ghibli", "hogwarts", "midnight")) {
             File zip = requireCurrentPack(packedDir, themeId);
@@ -459,13 +460,12 @@ public class OktiUiRenderTest {
 
                 assertTechniquePickerRoutes(activity, root);
 
-                if ("naruto".equals(themeId)) {
-                    java.lang.reflect.Method openSettings = MainActivity.class.getDeclaredMethod("openSettingsPanel");
-                    openSettings.setAccessible(true);
-                    openSettings.invoke(activity);
-                    saveViewPng(root, 1280, 720, "okti-theme-naruto-settings-1280x720.png");
-                    activity.onBackPressed();
-                }
+                java.lang.reflect.Method openSettings = MainActivity.class.getDeclaredMethod("openSettingsPanel");
+                openSettings.setAccessible(true);
+                openSettings.invoke(activity);
+                saveViewPng(root, 1280, 720, "okti-theme-" + themeId + "-settings-1280x720.png");
+                menus.put(themeId, settingsMenu(field(activity, "settingsPanel")));
+                activity.onBackPressed();
 
                 // Open Unified Runner for this theme and flush its bitmap loader
                 java.lang.reflect.Method openRunner = MainActivity.class.getDeclaredMethod("openRunnerGame");
@@ -478,6 +478,35 @@ public class OktiUiRenderTest {
             }
         }
         ThemeManager.loadAndActivate(app, ThemeManager.BUILTIN_THEME_ID);
+
+        List<List<String>> naruto = menus.get("naruto"), christmas = menus.get("midnight");
+        assertEquals("Settings groups", christmas.get(0), naruto.get(0));
+        for (int i = 1; i < christmas.size(); i++) {
+            // Naruto may append its own rows, but the shared ones keep their places.
+            assertEquals(christmas.get(0).get(i - 1), christmas.get(i), naruto.get(i).subList(0, christmas.get(i).size()));
+        }
+    }
+
+    /** Group names, then the row names of every group. Leaves the main page open. */
+    private static List<List<String>> settingsMenu(ua.oktirus.tv.okti.panels.SettingsPanel settings) throws Exception {
+        android.widget.LinearLayout main = field(settings, "mainMenu");
+        List<List<String>> menu = new ArrayList<>(List.of(rowTitles(main)));
+        for (int i = 0; i < main.getChildCount(); i++) {
+            main.getChildAt(i).performClick();
+            menu.add(rowTitles(field(settings, "activePage")));
+            assertTrue(settings.goBackToMainMenu());
+        }
+        return menu;
+    }
+
+    private static List<String> rowTitles(android.view.ViewGroup page) {
+        List<String> titles = new ArrayList<>();
+        for (int i = 0; i < page.getChildCount(); i++) {
+            View title = page.getChildAt(i);
+            while (title instanceof android.view.ViewGroup row) title = row.getChildAt(0);
+            if (title.getVisibility() == View.VISIBLE) titles.add(((android.widget.TextView) title).getText().toString());
+        }
+        return titles;
     }
 
     private static File requirePackedThemesDir() {
@@ -640,6 +669,7 @@ public class OktiUiRenderTest {
             assertEquals(1.32f, ghibli.getTechniqueScale("paper_birds"), 0.001f);
 
             assertTrue(hogwarts.isElevatedAboveDock("golden_snitch"));
+            assertTrue(hogwarts.isElevatedAboveDock("owl_post"));
             assertFalse(hogwarts.isElevatedAboveDock("patronus"));
             assertEquals(1.06f, hogwarts.getTechniqueScale("golden_snitch"), 0.001f);
             assertEquals(1.38f, hogwarts.getTechniqueScale("time_turner"), 0.001f);

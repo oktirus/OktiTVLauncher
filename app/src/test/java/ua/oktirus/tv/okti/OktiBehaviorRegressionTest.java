@@ -66,6 +66,109 @@ import static org.junit.Assert.*;
 @LooperMode(LooperMode.Mode.PAUSED)
 public class OktiBehaviorRegressionTest {
 
+    @Test
+    public void dockScrollsPastSixAndKeepsLibraryShortcutFixed() throws Exception {
+        ShadowChoreographer.setPaused(true);
+        Context app = RuntimeEnvironment.getApplication();
+        ThemeManager.loadAndActivate(app, ThemeManager.BUILTIN_THEME_ID);
+        ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup().visible();
+        try {
+            MainActivity activity = controller.get();
+            DockView dock = getField(activity, "dockView");
+            ArrayList<AppItem> favorites = new ArrayList<>();
+            for (int i = 0; i < 10; i++) {
+                favorites.add(new AppItem("test.app" + i, "App " + i, "", "", null));
+            }
+            dock.setApps(favorites);
+            dock.measure(View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(240, View.MeasureSpec.AT_MOST));
+            dock.layout(0, 0, 800, dock.getMeasuredHeight());
+            View shortcut = dock.getArchiveCard();
+            int shortcutLeft = shortcut.getLeft();
+            View last = dock.getCardForPackage("test.app9");
+            android.widget.HorizontalScrollView scroll = (android.widget.HorizontalScrollView) last.getParent().getParent();
+            dock.setMotionEnabled(false);
+            assertFalse(scroll.isSmoothScrollingEnabled());
+            assertTrue(scroll.canScrollHorizontally(1));
+            assertTrue(dock.getFirstPreferredFocusTarget().requestFocus());
+            for (int i = 1; i < 10; i++) {
+                assertTrue(dock.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT)));
+                assertSame(dock.getCardForPackage("test.app" + i), dock.findFocus());
+            }
+            assertTrue(scroll.getScrollX() > 0);
+            View emblem = ((ViewGroup) last).getChildAt(0);
+            assertEquals(1.05f, emblem.getScaleX(), 0.001f);
+            assertTrue(emblem.getTranslationY() < 0f);
+            assertEquals(shortcutLeft, shortcut.getLeft());
+            assertTrue(shortcut.getRight() <= dock.getWidth());
+            assertTrue(dock.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN)));
+            assertSame(shortcut, dock.findFocus());
+            assertTrue(dock.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_LEFT)));
+            assertSame(last, dock.findFocus());
+            // LEFT from the library goes to the card shown next to it at any scroll position.
+            for (int x : new int[]{0, scroll.getScrollX() / 2}) {
+                assertTrue(dock.getCardForPackage("test.app1").requestFocus());
+                scroll.scrollTo(x, 0);
+                assertTrue(shortcut.requestFocus());
+                assertEquals(x, scroll.getScrollX());
+                int edge = x + scroll.getWidth() - ((View) last.getParent()).getLeft();
+                assertTrue(dock.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_LEFT)));
+                View card = dock.findFocus();
+                assertTrue("Visible part of the chosen card", edge - card.getLeft() >= card.getWidth() / 3);
+                assertTrue("Nothing readable to the right of it", edge - card.getRight() < card.getWidth() / 3);
+                assertNotSame(last, card);
+            }
+            dock.setApps(java.util.Collections.emptyList());
+            assertSame(dock.getArchiveCard(), dock.getFirstPreferredFocusTarget());
+        } finally {
+            controller.pause().stop().destroy();
+        }
+    }
+
+    @Test
+    public void libraryPinUnpinAndMenuReturnToSameLibraryOutsideNaruto() throws Exception {
+        ShadowChoreographer.setPaused(true);
+        Context app = RuntimeEnvironment.getApplication();
+        ThemeManager.loadAndActivate(app, ThemeManager.BUILTIN_THEME_ID);
+        ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup().visible();
+        try {
+            MainActivity activity = controller.get();
+            ua.oktirus.tv.okti.apps.AppManager manager = getField(activity, "appManager");
+            flushExec(manager, "executor");
+            AppItem item = manager.getAllApps().get(0);
+            Method openLibrary = MainActivity.class.getDeclaredMethod("openLibraryPanel");
+            openLibrary.setAccessible(true);
+            Method openMenu = MainActivity.class.getDeclaredMethod("openAppContextMenu", AppItem.class);
+            openMenu.setAccessible(true);
+            openLibrary.invoke(activity);
+            LibraryPanel library = getField(activity, "libraryPanel");
+            ViewGroup container = getField(activity, "panelContainer");
+            boolean initiallyPinned = item.isPinned();
+            for (int i = 0; i < 2; i++) {
+                openMenu.invoke(activity, item);
+                AppContextMenuPanel menu = getField(activity, "contextMenuPanel");
+                AppContextMenuPanel.OnContextActionListener listener = getField(menu, "listener");
+                listener.onTogglePin(item);
+                assertSame("Pin/unpin must return to the existing library", library, container.getChildAt(0));
+                assertNotNull(library.findFocus());
+                assertEquals(item.getPackageName(), library.findFocus().getTag());
+                assertEquals(i == 0 ? !initiallyPinned : initiallyPinned, item.isPinned());
+            }
+            openMenu.invoke(activity, item);
+            activity.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MENU));
+            assertSame("Menu must return to library instead of opening Settings", library, container.getChildAt(0));
+            openMenu.invoke(activity, item);
+            activity.onBackPressed();
+            assertSame("Back must also return to library", library, container.getChildAt(0));
+            activity.onBackPressed();
+            openMenu.invoke(activity, item);
+            activity.onBackPressed();
+            assertEquals("A menu opened from Home must not reopen library", View.GONE, container.getVisibility());
+        } finally {
+            controller.pause().stop().destroy();
+        }
+    }
+
     private static <T> T getField(Object owner, String name) throws Exception {
         Field f = owner.getClass().getDeclaredField(name);
         f.setAccessible(true);
@@ -487,6 +590,8 @@ public class OktiBehaviorRegressionTest {
             EffectShortcutButton effectBtn = getField(activity, "effectShortcutButton");
             View archiveCard = dock.getArchiveCard();
             assertNotNull(archiveCard);
+            assertSame("The pinned library and scrolling cards must share the same flight surface",
+                    dock, getField(getField(activity, "focusOverlay"), "targetGroup"));
             assertEquals("Effect shortcut DOWN must land on right side of dock (archiveCard)",
                     archiveCard.getId(), effectBtn.getNextFocusDownId());
 
@@ -687,6 +792,132 @@ public class OktiBehaviorRegressionTest {
             assertEquals(otherBest, prefs.getRunnerBest(otherHero));
         } finally {
             rv.release();
+        }
+    }
+
+    @Test
+    public void resizingAcrossScreenClassesIsHandledByLauncher() throws Exception {
+        Context app = RuntimeEnvironment.getApplication();
+        android.content.pm.ActivityInfo info = app.getPackageManager().getActivityInfo(
+                new android.content.ComponentName(app, MainActivity.class), 0);
+        int required = android.content.pm.ActivityInfo.CONFIG_SCREEN_LAYOUT
+                | android.content.pm.ActivityInfo.CONFIG_SCREEN_SIZE
+                | android.content.pm.ActivityInfo.CONFIG_SMALLEST_SCREEN_SIZE;
+        assertEquals(required, info.configChanges & required);
+    }
+
+    @Test
+    public void resizeRestoresDockAfterTemporaryTopBarFocus() throws Exception {
+        ShadowChoreographer.setPaused(true);
+        Context app = RuntimeEnvironment.getApplication();
+        ThemeManager.loadAndActivate(app, ThemeManager.BUILTIN_THEME_ID);
+        android.os.Bundle saved = new android.os.Bundle();
+        saved.putString("okti.resizedDockPackage", "__archive__");
+        ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class)
+                .create(saved).start().resume().visible();
+        try {
+            MainActivity activity = controller.get();
+            View game = getField(activity, "gameButton");
+            assertTrue(game.requestFocusFromTouch());
+            flushExec(getField(activity, "appManager"), "executor");
+            DockView dock = getField(activity, "dockView");
+            // The card posts its overlay target after the inventory has rebuilt the row.
+            flushExec(dock, "iconExecutor");
+            assertSame(dock.getArchiveCard(), dock.findFocus());
+            assertSame(dock.getArchiveCard(), getField(getField(activity, "focusOverlay"), "targetView"));
+            assertNull(getField(activity, "resizedDockPackage"));
+        } finally {
+            controller.pause().stop().destroy();
+        }
+    }
+
+    @Test
+    public void choosingAWallpaperReturnsHomeInEveryTheme() throws Exception {
+        ShadowChoreographer.setPaused(true);
+        ThemeManager.loadAndActivate(RuntimeEnvironment.getApplication(), ThemeManager.BUILTIN_THEME_ID);
+        ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup().visible();
+        try {
+            MainActivity activity = controller.get();
+            ((View) getField(activity, "sceneChoiceBtn")).performClick();
+            View panels = getField(activity, "panelContainer");
+            assertEquals(View.VISIBLE, panels.getVisibility());
+            ua.oktirus.tv.okti.panels.ScenesPanel.OnSceneSelectedListener listener =
+                    getField(getField(activity, "scenesPanel"), "listener");
+            listener.onSceneSelected(ua.oktirus.tv.okti.model.CatalogData.getScenes().get(0));
+            assertEquals(View.GONE, panels.getVisibility());
+        } finally {
+            controller.pause().stop().destroy();
+        }
+    }
+
+    @Test
+    public void owlKeepsTheHomeLabelsWhereOtherEffectsPutThem() throws Exception {
+        ShadowChoreographer.setPaused(true);
+        ThemeManager.loadAndActivate(RuntimeEnvironment.getApplication(), ThemeManager.BUILTIN_THEME_ID);
+        ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup().visible();
+        try {
+            MainActivity activity = controller.get();
+            View root = activity.findViewById(android.R.id.content);
+            View title = getField(activity, "heroTitleView");
+            View heading = (View) ((View) getField(activity, "effectShortcutButton")).getParent();
+            Method apply = MainActivity.class.getDeclaredMethod("applyTechnique", ua.oktirus.tv.okti.model.Technique.class);
+            apply.setAccessible(true);
+            java.util.List<android.graphics.Rect> layouts = new ArrayList<>();
+            for (String effect : new String[]{"patronus", "owl_post"}) {
+                apply.invoke(activity, new ua.oktirus.tv.okti.model.Technique(effect, effect, "", 0xffffffff, "", ""));
+                root.measure(View.MeasureSpec.makeMeasureSpec(1280, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY));
+                root.layout(0, 0, 1280, 720);
+                for (View label : new View[]{title, heading}) {
+                    android.graphics.Rect bounds = new android.graphics.Rect(0, 0, label.getWidth(), label.getHeight());
+                    ((ViewGroup) root).offsetDescendantRectToMyCoords(label, bounds);
+                    layouts.add(bounds);
+                }
+            }
+            assertEquals("Title", layouts.get(0), layouts.get(2));
+            View topBar = ((ViewGroup) getField(activity, "homeShell")).getChildAt(0);
+            assertEquals("Title starts right under the brand", topBar.getBottom(), layouts.get(0).top);
+            assertEquals("Dock heading", layouts.get(1), layouts.get(3));
+        } finally {
+            controller.pause().stop().destroy();
+        }
+    }
+
+    @Test
+    public void owlFocusStopsImmediatelyWhenLeavingTheDock() throws Exception {
+        Context app = RuntimeEnvironment.getApplication();
+        ThemeManager.loadAndActivate(app, ThemeManager.BUILTIN_THEME_ID);
+        ua.oktirus.tv.okti.views.FocusOverlayView overlay = new ua.oktirus.tv.okti.views.FocusOverlayView(app);
+        try {
+            overlay.setDriver(ua.oktirus.tv.okti.effects.FocusEffectRegistry.create(app, "hogwarts", null));
+            overlay.setEffectId("owl_post");
+            overlay.setTargetBounds(new android.graphics.RectF(100, 100, 220, 220));
+            assertEquals(1f, (float) getField(overlay, "currentAlpha"), 0f);
+            overlay.triggerBurst();
+            overlay.clearTarget();
+            assertEquals(0f, (float) getField(overlay, "currentAlpha"), 0f);
+            assertEquals(0f, (float) getField(overlay, "burstLife"), 0f);
+        } finally {
+            overlay.release();
+        }
+    }
+
+    @Test
+    public void owlPerchUsesBothToesOnNarrowCrests() throws Exception {
+        Method top = ua.oktirus.tv.okti.views.FocusOverlayView.class.getDeclaredMethod(
+                "findArtworkTop", android.graphics.Bitmap.class);
+        top.setAccessible(true);
+        android.graphics.Bitmap icon = android.graphics.Bitmap.createBitmap(256, 256, android.graphics.Bitmap.Config.ARGB_8888);
+        try {
+            for (int y = 10; y <= 35; y++) icon.setPixel(128, y, 0xffffffff);
+            icon.setPixel(124, 14, 0xffffffff);
+            icon.setPixel(124, 16, 0xffffffff);
+            icon.setPixel(132, 16, 0xffffffff);
+            assertEquals(16f / 256f + 0.008f, (float) top.invoke(null, icon), 0.001f);
+            icon.eraseColor(0xffffffff);
+            assertEquals(0.008f, (float) top.invoke(null, icon), 0.001f);
+        } finally {
+            icon.recycle();
         }
     }
 

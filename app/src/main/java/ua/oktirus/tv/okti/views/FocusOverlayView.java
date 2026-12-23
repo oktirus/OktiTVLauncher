@@ -49,14 +49,12 @@ public class FocusOverlayView extends View {
     private String lastUnderlayEffectId = null;
     private View targetView = null;
     private ViewGroup targetGroup;
-    private View flightCeilingView;
     private View lastDrawnMascotTarget = null;
     private float lastMascotTargetX = -1f;
     private float lastMascotTargetY = -1f;
 
     private final int[] targetLoc = new int[2];
     private final int[] overlayLoc = new int[2];
-    private final int[] ceilingLoc = new int[2];
     private final float[] perchPoint = new float[2];
     private Drawable perchDrawable;
     private float perchTopFraction;
@@ -165,10 +163,6 @@ public class FocusOverlayView extends View {
     /** Defines a shared surface for cards distributed across separate rows. */
     public void setTargetGroup(ViewGroup group) {
         targetGroup = group;
-    }
-
-    public void setFlightCeilingView(View view) {
-        flightCeilingView = view;
     }
 
     public void setEffectId(String effectId) {
@@ -298,8 +292,11 @@ public class FocusOverlayView extends View {
         targetView = null;
         resetMascotTracking();
         activeTrails.clear();
-        if (!motionEnabled) {
+        // A reset owl has no flight state. Drawing the old target during the fade
+        // would make it appear seated on the destination after focus has left.
+        if (!motionEnabled || (driver != null && driver.tracksIconPerch(effectId))) {
             currentAlpha = 0f;
+            burstLife = 0f;
         }
         syncLoop();
         invalidateUnderlay();
@@ -383,7 +380,18 @@ public class FocusOverlayView extends View {
                 if ((icon.getPixel(width / 2 + dx * step, y) >>> 24) >= 176) opaque++;
             }
             // Reject tiny detached highlights and let both talons make contact.
-            if (opaque >= 3) return (y + height * 0.012f) / height;
+            // A pointed crest can be several pixels above the first three-column support.
+            if (opaque == 0) continue;
+            if (opaque < 3 && ((icon.getPixel(width / 2, y) >>> 24) < 176
+                    || (icon.getPixel(width / 2, y + height / 20) >>> 24) < 176)) continue;
+            // On a narrow crest the tip belongs between the talons. Probe both inner
+            // toes, limiting penetration so a tall spike never reaches the breast.
+            int toe = Math.round(width * 0.016f);
+            int limit = Math.min(height - 1, y + Math.round(height * 0.026f));
+            int contact = y;
+            while (contact < limit && ((icon.getPixel(width / 2 - toe, contact) >>> 24) < 176
+                    || (icon.getPixel(width / 2 + toe, contact) >>> 24) < 176)) contact++;
+            return (contact + height * 0.008f) / height;
         }
         return -1f;
     }
@@ -520,15 +528,7 @@ public class FocusOverlayView extends View {
                 float baseR = Math.min(emblem.getWidth(), emblem.getHeight()) * 0.45f;
                 float scale = driver != null ? driver.getTechniqueScale(effectId) : 1.0f;
                 targetR = baseR * scale;
-                if (driver != null && driver.tracksIconPerch(effectId)) {
-                    targetCy = perchY(emblem, top);
-                    float ceiling = Float.NEGATIVE_INFINITY;
-                    if (flightCeilingView != null && flightCeilingView.isShown()) {
-                        flightCeilingView.getLocationInWindow(ceilingLoc);
-                        ceiling = ceilingLoc[1] - overlayLoc[1] + flightCeilingView.getHeight() + 2f;
-                    }
-                    driver.setFlightCeiling(ceiling);
-                }
+                if (driver != null && driver.tracksIconPerch(effectId)) targetCy = perchY(emblem, top);
                 measuredTarget = true;
             }
         }

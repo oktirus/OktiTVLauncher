@@ -1,9 +1,17 @@
-"""Bake single-image in-betweens from the original Owl Post artwork (Pillow and NumPy)."""
+"""Bake single-image in-betweens from the original Owl Post artwork (Pillow and NumPy).
+
+Flight is morphed between two paintings. The head turn is drawn pose by pose from
+owl-rig-master.png (owl_head_turn.py) and preening uses real photographed keyframes
+from owl-preen-frames-raw.jpg (owl_preen_frames.py) to avoid alpha-blend ghosting.
+"""
 import argparse
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
+
+from owl_head_turn import HeadTurn
+from owl_preen_frames import extract_preen_tiles
 
 CELL = 256
 TILE = 144
@@ -25,9 +33,6 @@ FLIGHT = [(x, y + 27) for x,y in [
     (54,134),(77,119),(93,100),(120,81),(159,72),
     (193,98),(225,99),(213,119),(112,104),(172,135),(128,145),(83,177),(104,175),
 ]]
-LOOK = REST.copy()
-LOOK[4:6] = [(177,69),(175,83)]
-LOOK[28:31] = [(129,57),(147,54),(171,72)]
 PREEN = REST.copy()
 PREEN[:8] = [(131,30),(150,32),(165,42),(178,57),(181,70),(178,85),(201,102),(213,137)]
 PREEN[8:11] = [(200,167),(188,193),(175,213)]
@@ -85,16 +90,28 @@ def bake(original, output, preview):
     fly = Image.new("RGBA",(CELL,CELL))
     fly.paste(atlas.crop((0,CELL,CELL,CELL*2)),(0,27))
     clips = [
-        (fly, FLIGHT, FLIGHT_FRAMES), (atlas.crop((CELL,0,CELL*2,CELL)), LOOK, LOOK_FRAMES),
+        (fly, FLIGHT, FLIGHT_FRAMES), (None, REST, LOOK_FRAMES),
         (atlas.crop((CELL*2,0,CELL*3,CELL)), PREEN, PREEN_FRAMES),
     ]
     sheet = Image.new("RGBA",(TILE*COLUMNS,TILE*ROWS))
     still = raster(rest)
+    head = HeadTurn(Image.open(Path(__file__).with_name("owl-rig-master.png")))
+    preen_raw = Path(__file__).with_name("owl-preen-frames-raw.jpg")
+    preen_a = Path(__file__).with_name("owl-preen-bridge-a-raw.jpg")
+    preen_b = Path(__file__).with_name("owl-preen-bridge-b-raw.jpg")
+    preen_tiles = extract_preen_tiles(preen_raw, original, preen_a, preen_b) if preen_raw.exists() else None
     slot = 0
     for end, marks, count in clips:
-        last = raster(end)
+        last = None if end is None else raster(end)
         for i in range(count):
-            image = frame(still, last, REST, marks, i/(count-1))
+            t = i / (count - 1)
+            if marks is PREEN and preen_tiles is not None:
+                image = preen_tiles[i] if i < len(preen_tiles) else preen_tiles[-1]
+            elif last is None:
+                pose = head.cell(t, still) if i else still
+                image = frame(pose, pose, REST, REST, 0)
+            else:
+                image = frame(still, last, REST, marks, t)
             alpha = image.getchannel("A").getbbox()
             if alpha is None or alpha[0] == 0 or alpha[1] == 0 or alpha[2] == TILE or alpha[3] == TILE:
                 raise ValueError(f"Frame {slot} touches a tile boundary: {alpha}")
@@ -102,7 +119,7 @@ def bake(original, output, preview):
             slot += 1
     if slot != COLUMNS*ROWS:
         raise ValueError(f"Expected {COLUMNS*ROWS} tiles, baked {slot}")
-    sheet.save(output,quality=93,method=6,exact=True)
+    sheet.save(output,lossless=True,quality=90,method=6,exact=True)
     if preview:
         swatches = Image.new("RGBA",(TILE*8,TILE*3),"#121e2a")
         for row, slots in enumerate(((0,5,10,15,20,25,30,35),(36,38,40,42,44,46,49,51),(52,55,57,60,63,66,68,71))):

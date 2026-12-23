@@ -35,8 +35,7 @@ public class SideSheetContainer extends FrameLayout {
 
     static int widthPx(Context context, boolean wide) {
         int screenWidth = context.getResources().getDisplayMetrics().widthPixels;
-        boolean konoha = "naruto".equals(ActiveTheme.current().descriptor().id);
-        float screenFraction = wide ? (konoha ? 0.95f : 0.90f) : (konoha ? 0.94f : 0.62f);
+        float screenFraction = wide ? 0.90f : 0.62f;
         return Math.min(ActiveTheme.dp(context, wide ? 1050 : 680), (int) (screenWidth * screenFraction));
     }
 
@@ -74,9 +73,9 @@ public class SideSheetContainer extends FrameLayout {
         sheet.setClickable(true);
         sheet.setFocusable(false);
         sheet.setFocusableInTouchMode(false);
-        int padH = ActiveTheme.dp(context, compact ? 22 : konoha ? 36 : 34);
-        int padV = ActiveTheme.dp(context, compact ? 18 : konoha ? 32 : 26);
-        sheet.setPadding(padH, padV, padH, konoha ? ActiveTheme.dp(context, 24) : padV);
+        int padH = ActiveTheme.dp(context, compact ? 22 : 34);
+        int padV = ActiveTheme.dp(context, compact ? 18 : 26);
+        sheet.setPadding(padH, padV, padH, padV);
 
         int sheetW = widthPx(context, wide);
         LayoutParams slp = new LayoutParams(sheetW, LayoutParams.MATCH_PARENT);
@@ -110,7 +109,7 @@ public class SideSheetContainer extends FrameLayout {
         closeButton = new OutlinedGlyphButton(context);
         closeButton.setId(View.generateViewId());
         closeButton.setGlyph(GlyphIconView.Glyph.CLOSE);
-        closeButton.setIconSize(konoha ? 16 : 18);
+        closeButton.setIconSize(18);
         closeButton.setGravity(Gravity.CENTER);
         closeButton.setPadding(0, 0, 0, 0);
         closeButton.setContentDescription("Закрити");
@@ -120,19 +119,17 @@ public class SideSheetContainer extends FrameLayout {
         closeButton.setOnClickListener(v -> {
             if (closeListener != null) closeListener.onClose();
         });
-        int closeSize = ActiveTheme.dp(context, konoha ? 38 : 40);
+        int closeSize = ActiveTheme.dp(context, 40);
         header.addView(closeButton, new LinearLayout.LayoutParams(closeSize, closeSize));
 
         sheet.addView(header, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
-        if (!konoha) {
-            View divider = new View(context);
-            divider.setBackgroundColor(Color.argb(65, Color.red(pal.accent), Color.green(pal.accent), Color.blue(pal.accent)));
-            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, ActiveTheme.dp(context, 1));
-            dlp.topMargin = ActiveTheme.dp(context, 14);
-            dlp.bottomMargin = ActiveTheme.dp(context, 14);
-            sheet.addView(divider, dlp);
-        }
+        View divider = new View(context);
+        divider.setBackgroundColor(Color.argb(65, Color.red(pal.accent), Color.green(pal.accent), Color.blue(pal.accent)));
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, ActiveTheme.dp(context, 1));
+        dlp.topMargin = ActiveTheme.dp(context, 14);
+        dlp.bottomMargin = ActiveTheme.dp(context, 14);
+        sheet.addView(divider, dlp);
 
         bodyContainer = new FrameLayout(context);
         sheet.addView(bodyContainer, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f));

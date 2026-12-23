@@ -27,9 +27,6 @@ public interface FocusEffectDriver {
     /** Whether the mascot anchors to the artwork's top edge instead of the icon center. */
     default boolean tracksIconPerch(String effectId) { return false; }
 
-    /** Minimum screen-space Y of flight artwork in logical overlay coordinates. */
-    default void setFlightCeiling(float y) {}
-
     /** Whether the overlay should enqueue its independent, decaying focus-to-focus trail. */
     default boolean usesFocusTrail(String effectId) { return true; }
 

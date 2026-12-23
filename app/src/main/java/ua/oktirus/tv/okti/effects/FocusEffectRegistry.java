@@ -268,14 +268,12 @@ public final class FocusEffectRegistry {
 
         @Override
         public boolean isElevatedAboveDock(String effectId) {
-            return "golden_snitch".equals(effectId);
+            return "golden_snitch".equals(effectId) || "owl_post".equals(effectId);
         }
 
         @Override public boolean allowsLongDockHop(String effectId) { return "owl_post".equals(effectId); }
 
         @Override public boolean tracksIconPerch(String effectId) { return "owl_post".equals(effectId); }
-
-        @Override public void setFlightCeiling(float y) { renderer.setOwlFlightCeiling(y); }
 
         @Override public boolean usesFocusTrail(String effectId) { return !"owl_post".equals(effectId); }
 
