@@ -21,6 +21,7 @@ import org.robolectric.shadows.ShadowChoreographer;
 
 import ua.oktirus.tv.okti.effects.FocusEffectDriver;
 import ua.oktirus.tv.okti.effects.FocusEffectRegistry;
+import ua.oktirus.tv.okti.effects.HogwartsSpellRenderer;
 import ua.oktirus.tv.okti.game.RunnerPhysics;
 import ua.oktirus.tv.okti.model.CatalogData;
 import ua.oktirus.tv.okti.panels.ThemeStorePanel;
@@ -311,7 +312,10 @@ public class OktiUiRenderTest {
         if (focusOverlay == null) return;
         Field driverField = focusOverlay.getClass().getDeclaredField("driver");
         driverField.setAccessible(true);
-        Object driver = driverField.get(focusOverlay);
+        flushDriver(driverField.get(focusOverlay));
+    }
+
+    private static void flushDriver(Object driver) throws Exception {
         if (driver == null) return;
         try {
             Field rendererField = driver.getClass().getDeclaredField("renderer");
@@ -732,7 +736,20 @@ public class OktiUiRenderTest {
     }
 
     @Test
-    public void hogwartsSpellsRenderDistinctMotionAndSafeStaticPreviews() {
+    public void appCaptionsFitTheirDockCards() {
+        ThemeManager.loadAndActivate(RuntimeEnvironment.getApplication(), ThemeManager.BUILTIN_THEME_ID);
+        android.graphics.Paint caption = new android.graphics.Paint();
+        caption.setTypeface(ua.oktirus.tv.okti.theme.ActiveTheme.current().getUi());
+        caption.setTextSize(10f);
+        List<String> texts = new ArrayList<>(List.of(CatalogData.matchDescription("some.app", "Some app")));
+        for (CatalogData.AppDefinition app : CatalogData.KNOWN_APPS) texts.add(app.description);
+        // Seven cards on a 960 dp wide TV leave 97 dp for a caption.
+        for (String text : texts) assertTrue(text + ": " + caption.measureText(text), caption.measureText(text) <= 97f);
+    }
+
+    @Test
+    public void hogwartsSpellsRenderDistinctMotionAndSafeStaticPreviews() throws Exception {
+        ThemeManager.loadAndActivate(RuntimeEnvironment.getApplication(), ThemeManager.BUILTIN_THEME_ID);
         FocusEffectDriver driver = FocusEffectRegistry.create(RuntimeEnvironment.getApplication(), "hogwarts", null);
         Bitmap frame = Bitmap.createBitmap(300, 220, Bitmap.Config.ARGB_8888);
         Bitmap idle = Bitmap.createBitmap(300, 220, Bitmap.Config.ARGB_8888);
@@ -743,6 +760,17 @@ public class OktiUiRenderTest {
             for (String spell : List.of("patronus", "avada_kedavra", "lumos", "time_turner", "owl_post")) {
                 int saves = canvas.getSaveCount();
                 long time = 17_000_001_250L;
+                // The first frame must not wait for its pictures. They come from the app's own assets.
+                driver.drawStaticPreview(canvas, spell, preview);
+                driver.drawEffect(canvas, spell, 150f, 125f, 55f, time, 0.81f, true);
+                driver.drawTrail(canvas, spell, 32f, 140f, 270f, 140f, 0.27f, 1.25);
+                flushDriver(driver);
+                HogwartsSpellRenderer renderer = field(driver, "renderer");
+                if (!"owl_post".equals(spell)) {
+                    for (String plate : HogwartsSpellRenderer.platesFor(spell)) {
+                        assertNotNull(plate, renderer.getBitmap(plate));
+                    }
+                }
                 frame.eraseColor(Color.TRANSPARENT);
                 driver.drawEffect(canvas, spell, 150f, 125f, 0f, time, 0.9f, true);
                 driver.drawEffect(canvas, spell, 150f, 125f, -5f, time, 0f, false);
@@ -781,6 +809,8 @@ public class OktiUiRenderTest {
                 assertEquals(spell, saves, canvas.getSaveCount());
 
                 driver.clearCache();
+                driver.preloadEffect(spell);
+                flushDriver(driver);
                 frame.eraseColor(Color.TRANSPARENT);
                 driver.drawEffect(canvas, spell, 150f, 125f, 55f, time, 0f, true);
                 assertTrue("Rebuilt cache matches " + spell, frame.sameAs(idle));

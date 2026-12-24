@@ -23,6 +23,7 @@ import ua.oktirus.tv.okti.game.RunnerConfig;
 import ua.oktirus.tv.okti.game.RunnerPhysics;
 import ua.oktirus.tv.okti.game.ThemeRunnerView;
 import ua.oktirus.tv.okti.model.AppItem;
+import ua.oktirus.tv.okti.model.CatalogData;
 import ua.oktirus.tv.okti.panels.AmbientOverlay;
 import ua.oktirus.tv.okti.panels.AppContextMenuPanel;
 import ua.oktirus.tv.okti.panels.LibraryPanel;
@@ -32,6 +33,7 @@ import ua.oktirus.tv.okti.panels.SettingsPanel;
 import ua.oktirus.tv.okti.panels.SideSheetContainer;
 import ua.oktirus.tv.okti.panels.ThemeStorePanel;
 import ua.oktirus.tv.okti.prefs.PreferencesManager;
+import ua.oktirus.tv.okti.store.ThemeStoreClient;
 import ua.oktirus.tv.okti.theme.ThemeManager;
 import ua.oktirus.tv.okti.theme.ThemeParser;
 import ua.oktirus.tv.okti.updates.UpdateController;
@@ -433,6 +435,19 @@ public class OktiBehaviorRegressionTest {
     }
 
     @Test
+    public void unknownDefaultMelodyFallsBackToTheFirstOne() throws Exception {
+        String manifest = """
+                {"schemaVersion":1,"meta":{"id":"melody_test","name":"Melody test"},
+                 "scenes":[{"id":"s","title":"Scene","image":"scenes/s.webp","thumb":"scenes/t.webp"}],
+                 "techniques":[{"id":"t","name":"Effect","accentHex":"#ffffff"}],
+                 "musicTracks":[{"id":"a","title":"A","asset":"audio/a.ogg"}],
+                 "defaults":{"musicId":"konoha"}}
+                """;
+        assertEquals("a", ThemeParser.parse(
+                new ByteArrayInputStream(manifest.getBytes(StandardCharsets.UTF_8))).defaultMusicId);
+    }
+
+    @Test
     public void ambientModeBackKeyHidesOverlayAndVolumeKeysDoNotDismissAmbient() throws Exception {
         ShadowChoreographer.setPaused(true);
         Context app = RuntimeEnvironment.getApplication();
@@ -673,6 +688,54 @@ public class OktiBehaviorRegressionTest {
             activity.onBackPressed();
             rotate.invoke(activity);
             assertNotEquals(scene, prefs.getScene());
+        } finally {
+            controller.pause().stop().destroy();
+        }
+    }
+
+    @Test
+    public void wallpaperRotationInIdleModeBringsTheNewQuote() throws Exception {
+        ShadowChoreographer.setPaused(true);
+        ThemeManager.loadAndActivate(RuntimeEnvironment.getApplication(), ThemeManager.BUILTIN_THEME_ID);
+        ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup().visible();
+        try {
+            MainActivity activity = controller.get();
+            PreferencesManager prefs = getField(activity, "prefs");
+            prefs.setRotationSeconds(60);
+            String first = prefs.getScene();
+            for (String step : new String[]{"enterAmbientMode", "rotateToNextScene"}) {
+                Method method = MainActivity.class.getDeclaredMethod(step);
+                method.setAccessible(true);
+                method.invoke(activity);
+                TextView quote = getField(getField(activity, "ambientOverlay"), "quoteView");
+                assertEquals(step, "«" + CatalogData.getQuotes().get(prefs.getScene()).getText() + "»",
+                        quote.getText().toString());
+            }
+            assertNotEquals(first, prefs.getScene());
+        } finally {
+            controller.pause().stop().destroy();
+        }
+    }
+
+    @Test
+    public void closingTheGameOrSettingsReturnsToTheButtonThatOpenedThem() throws Exception {
+        ShadowChoreographer.setPaused(true);
+        ThemeManager.loadAndActivate(RuntimeEnvironment.getApplication(), ThemeManager.BUILTIN_THEME_ID);
+        ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup().visible();
+        try {
+            MainActivity activity = controller.get();
+            flushExec(getField(activity, "appManager"), "executor");
+            View panels = getField(activity, "panelContainer");
+            for (String name : new String[]{"gameButton", "settingsButton"}) {
+                View button = getField(activity, name);
+                assertTrue(button.requestFocus());
+                button.performClick();
+                assertEquals(name, View.VISIBLE, panels.getVisibility());
+                activity.onBackPressed();
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(40));
+                assertEquals(name, View.GONE, panels.getVisibility());
+                assertSame(name, button, ((View) getField(activity, "homeShell")).findFocus());
+            }
         } finally {
             controller.pause().stop().destroy();
         }
@@ -1169,6 +1232,62 @@ public class OktiBehaviorRegressionTest {
             controller.pause().stop().destroy();
             audio.release();
             ThemeManager.deleteTheme(app, "music_test");
+        }
+    }
+
+    @Test
+    public void themeStoreShowsCatalogPicturesAUkrainianErrorAndASafeDeleteDialog() throws Exception {
+        Context app = RuntimeEnvironment.getApplication();
+        ThemeManager.loadAndActivate(app, ThemeManager.BUILTIN_THEME_ID);
+        byte[] picture;
+        try (java.io.InputStream in = app.getAssets().open("builtin/scenes/thumb-midnight_aurora.webp")) {
+            picture = in.readAllBytes();
+        }
+        java.util.function.Supplier<ThemeStoreClient> clients = () -> new ThemeStoreClient(url -> {
+            if (url.getPath().endsWith(".json")) {
+                throw new java.net.UnknownHostException("Unable to resolve host \"" + url.getHost() + "\"");
+            }
+            return new java.net.HttpURLConnection(url) {
+                @Override public void disconnect() {}
+                @Override public boolean usingProxy() { return false; }
+                @Override public void connect() {}
+                @Override public int getResponseCode() { return 200; }
+                @Override public java.io.InputStream getInputStream() { return new ByteArrayInputStream(picture); }
+            };
+        });
+        ActivityController<android.app.Activity> controller =
+                Robolectric.buildActivity(android.app.Activity.class).setup().visible();
+        var create = ThemeStorePanel.class.getDeclaredConstructor(Context.class, java.util.function.Supplier.class);
+        create.setAccessible(true);
+        ThemeStorePanel store = create.newInstance(controller.get(), clients);
+        try {
+            store.setCatalogForTesting(java.util.List.of(new ua.oktirus.tv.okti.store.ThemeCatalogEntry(
+                    "naruto", "Наруто", "", 1, 1, 1024, "0".repeat(64),
+                    "https://github.com/oktirus/OktiTVThemes/releases/download/v1/theme-naruto-v1.zip",
+                    "https://github.com/oktirus/OktiTVThemes/releases/download/v1/preview-naruto-v1.webp")));
+            flushExec(store, "diskExecutor");
+            flushExec(store, "previewExecutor");
+            LinearLayout rows = getField(store, "listHost");
+            assertEquals(2, rows.getChildCount());
+            var preview = (android.widget.ImageView) ((ViewGroup) rows.getChildAt(1)).getChildAt(0);
+            assertNotNull("A theme that is not installed shows its catalog picture", preview.getDrawable());
+
+            store.refreshCatalog();
+            flushExec(store, "networkExecutor");
+            assertEquals("Немає зв’язку з GitHub. Перевірте інтернет. "
+                            + "Доступні локально встановлені теми та «Імпорт .zip».",
+                    ((TextView) getField(store, "statusBanner")).getText().toString());
+
+            Method confirm = ThemeStorePanel.class.getDeclaredMethod("confirmDelete",
+                    String.class, String.class, long.class, boolean.class);
+            confirm.setAccessible(true);
+            confirm.invoke(store, "naruto", "Наруто", 1024L, false);
+            android.app.AlertDialog dialog = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+            assertTrue(dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).isFocused());
+            dialog.dismiss();
+        } finally {
+            store.release();
+            controller.pause().stop().destroy();
         }
     }
 

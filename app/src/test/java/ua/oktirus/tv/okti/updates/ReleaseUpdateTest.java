@@ -40,6 +40,17 @@ public class ReleaseUpdateTest {
     }
 
     @Test
+    public void systemErrorTextsNeverReachTheScreen() {
+        String fallback = "Не вдалося.";
+        assertEquals("Операцію скасовано.",
+                GitHubHttpHelper.userMessage(new IOException("Операцію скасовано."), fallback));
+        assertEquals("Немає зв’язку з GitHub. Перевірте інтернет.", GitHubHttpHelper.userMessage(
+                new java.net.UnknownHostException("Unable to resolve host \"raw.githubusercontent.com\""), fallback));
+        assertEquals(fallback, GitHubHttpHelper.userMessage(new org.json.JSONException("No value for themes"), fallback));
+        assertEquals(fallback, GitHubHttpHelper.userMessage(new IOException(), fallback));
+    }
+
+    @Test
     public void acceptsValidOktiRelease() throws Exception {
         JSONObject release = sampleRelease("oktirus/OktiTVLauncher", "OktiTV-0.2.0.apk", 1_500_000L);
         JSONObject manifest = sampleManifest("ua.oktirus.tv.okti", "OktiTV-0.2.0.apk", 1_500_000L);

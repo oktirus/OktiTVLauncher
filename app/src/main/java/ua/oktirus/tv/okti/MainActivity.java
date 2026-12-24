@@ -526,6 +526,8 @@ public class MainActivity extends Activity {
             }
         };
         copy.setOrientation(LinearLayout.VERTICAL);
+        // Letter tails such as the Caveat «з» hang below the title's own box.
+        copy.setClipChildren(false);
         heroTitleView = new HeroTitleView(this);
         heroTitleView.setCompact(compact);
         // The weight lets the title shrink when the rest needs its height.
@@ -582,6 +584,7 @@ public class MainActivity extends Activity {
         ActiveTheme theme = ActiveTheme.current();
         LinearLayout menu = new LinearLayout(this);
         menu.setOrientation(LinearLayout.VERTICAL);
+        menu.setGravity(Gravity.END);
         // Keeps the last item level with the dock heading.
         menu.setPaddingRelative(dp(16), 0, 0, dp(compact ? 4 : 9));
 
@@ -602,19 +605,22 @@ public class MainActivity extends Activity {
         });
 
         libraryButton = new OutlinedGlyphButton(this);
-        libraryButton.configure(GlyphIconView.Glyph.LIBRARY, theme.strings().archiveLabel);
+        libraryButton.setGlyph(GlyphIconView.Glyph.LIBRARY);
+        libraryButton.setContentDescription(theme.strings().archiveLabel);
         libraryButton.setOnClickListener(v -> {
             audioController.playUiSound();
             openLibraryPanel();
         });
 
-        int padH = dp(compact ? 7 : 10), padV = dp(compact ? 3 : 6);
+        int size = dp(compact ? 32 : 38);
+        int iconSize = compact ? 16 : 18;
         for (OutlinedGlyphButton item : new OutlinedGlyphButton[]{sceneChoiceBtn, effectShortcutButton, libraryButton}) {
+            item.setGravity(Gravity.CENTER);
             item.setPill(true);
-            item.setPadding(padH, padV, padH, padV);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            if (menu.getChildCount() > 0) lp.topMargin = dp(compact ? 4 : 6);
+            item.setPadding(0, 0, 0, 0);
+            item.setIconSize(iconSize);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
+            if (menu.getChildCount() > 0) lp.topMargin = dp(compact ? 5 : 7);
             menu.addView(item, lp);
         }
         return menu;
@@ -879,7 +885,7 @@ public class MainActivity extends Activity {
         if (scene == null) return;
         backgroundView.setScene(scene);
         heroTitleView.setTitle(scene.getHeroTitle());
-        if (sceneChoiceBtn != null) sceneChoiceBtn.setText(scene.getTitle());
+        if (sceneChoiceBtn != null) sceneChoiceBtn.setContentDescription(scene.getTitle());
 
         Quote quote = CatalogData.findQuoteForScene(scene.getId());
         if (quote != null && quote.getText() != null && !quote.getText().isEmpty()) {
@@ -908,7 +914,7 @@ public class MainActivity extends Activity {
         }
         syncFocusOverlayZOrder(tech.getId());
         dockView.setPerchedOwl("owl_post".equals(tech.getId()));
-        effectShortcutButton.setText(tech.getName());
+        effectShortcutButton.setContentDescription(tech.getName());
         effectShortcutButton.setIconColor(tech.getAccentColor());
     }
 
@@ -937,8 +943,7 @@ public class MainActivity extends Activity {
         int rot = prefs.getRotationSeconds();
         if (rot <= 0) return;
         List<Scene> scenes = CatalogData.getScenes();
-        if (scenes.size() > 1 && !isAnyPanelVisible()
-                && (!isNarutoTheme() || ambientOverlay.getVisibility() != View.VISIBLE)) {
+        if (scenes.size() > 1 && !isAnyPanelVisible()) {
             String cur = prefs.getScene();
             int idx = 0;
             for (int i = 0; i < scenes.size(); i++) {
@@ -947,6 +952,7 @@ public class MainActivity extends Activity {
             Scene next = scenes.get((idx + 1) % scenes.size());
             prefs.setScene(next.getId());
             applyScene(next);
+            if (ambientOverlay.getVisibility() == View.VISIBLE) ambientOverlay.showForScene(next);
         }
         mainHandler.postDelayed(sceneRotationRunnable, rot * 1000L);
     }
@@ -1028,8 +1034,7 @@ public class MainActivity extends Activity {
     private void closeAllPanels(boolean offerUpdate) {
         libraryContextPackage = null;
         boolean wasEffectsOpen = isEffectsPanelOpen();
-        View opener = wasEffectsOpen || isPanelOpen(scenesPanel) || isPanelOpen(libraryPanel) || isPanelOpen(orderPanel)
-                ? homePanelOpener : null;
+        View opener = homePanelOpener;
         homePanelOpener = null;
         settingsEffectsOpener = null;
         boolean wasStoreOpen = isPanelOpen(themeStorePanel);

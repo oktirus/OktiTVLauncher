@@ -45,6 +45,7 @@ public class AudioController {
 
     private SoundPool soundPool;
     private final Map<String, Integer> soundMap = new HashMap<>();
+    private final Map<String, Integer> soundPathMap = new HashMap<>();
     private final Map<Integer, Boolean> loadedSounds = new HashMap<>();
 
     private MediaPlayer musicPlayer;
@@ -112,8 +113,10 @@ public class AudioController {
         final String themeId = descriptor().id;
         final String uiPath = descriptor().uiConfirmAudio;
         final List<HighlightSound> sounds = new ArrayList<>(CatalogData.getHighlightSounds());
+        final boolean preloadTechniqueCues = shouldPreloadTechniqueCues(themeId);
+        final String[] preloadRoles = techniqueCueRolesForPreload(themeId);
         final List<ua.oktirus.tv.okti.model.Technique> techniques =
-                "midnight".equals(themeId) ? CatalogData.getTechniques() : java.util.Collections.emptyList();
+                preloadTechniqueCues ? CatalogData.getTechniques() : java.util.Collections.emptyList();
         soundLoader.execute(() -> {
             if (!uiPath.isEmpty()) loadSoundWithProvider(provider, "ui", uiPath);
             for (HighlightSound hs : sounds) {
@@ -122,14 +125,45 @@ public class AudioController {
             }
             for (var technique : techniques) {
                 if (disposed) return;
-                for (String role : new String[]{"focus", "confirm"}) {
+                for (String role : preloadRoles) {
                     if (disposed) return;
                     String key = techniqueCueKey(technique.getId(), role);
-                    String path = "audio/" + themeId + "-" + key + ".wav";
-                    if (provider.exists(path)) loadSoundWithProvider(provider, key, path);
+                    String path = resolveTechniqueCueAsset(provider, themeId, technique.getId(), role);
+                    if (!path.isEmpty()) loadSoundWithProvider(provider, key, path);
                 }
             }
         });
+    }
+
+    static boolean shouldPreloadTechniqueCues(String themeId) {
+        return "midnight".equals(themeId) || "hogwarts".equals(themeId);
+    }
+
+    static boolean preferHighlightSoundForFocus(String themeId) {
+        return "hogwarts".equals(themeId);
+    }
+
+    static String[] techniqueCueRolesForPreload(String themeId) {
+        if ("hogwarts".equals(themeId)) return new String[]{"confirm"};
+        if ("midnight".equals(themeId)) return new String[]{"focus", "confirm"};
+        return new String[0];
+    }
+
+    static String resolveTechniqueCueAsset(ThemeAssetProvider provider, String themeId, String techniqueId, String role) {
+        if (provider == null || techniqueId == null || techniqueId.isEmpty() || role == null || role.isEmpty()) {
+            return "";
+        }
+        String key = techniqueCueKey(techniqueId, role);
+        String themed = "audio/" + themeId + "-" + key + ".wav";
+        if (provider.exists(themed)) return themed;
+        if ("hogwarts".equals(themeId)) {
+            String hpLegacy = "audio/hp-" + key + ".wav";
+            if (provider.exists(hpLegacy)) return hpLegacy;
+        } else if ("naruto".equals(themeId) && "confirm".equals(role)) {
+            String v5Legacy = "audio/v5-" + techniqueId + "-confirm.wav";
+            if (provider.exists(v5Legacy)) return v5Legacy;
+        }
+        return "";
     }
 
     private synchronized void loadSound(String key, String assetPath) {
@@ -138,9 +172,15 @@ public class AudioController {
 
     private synchronized void loadSoundWithProvider(ThemeAssetProvider provider, String key, String assetPath) {
         if (disposed || soundPool == null || assetPath == null || assetPath.isEmpty()) return;
+        Integer existing = soundPathMap.get(assetPath);
+        if (existing != null) {
+            soundMap.put(key, existing);
+            return;
+        }
         try {
             int soundId = provider.loadSoundPool(soundPool, assetPath);
             soundMap.put(key, soundId);
+            soundPathMap.put(assetPath, soundId);
             loadedSounds.put(soundId, false);
         } catch (IOException ignored) {}
     }
@@ -172,9 +212,14 @@ public class AudioController {
     public synchronized void playFocusSound() {
         if (disposed || !prefs.isAudioEnabled() || isLaunching || soundPool == null) return;
         String soundKey = prefs.getHighlightSound();
-        Integer soundId = soundMap.get(techniqueCueKey(prefs.getTechnique(), "focus"));
-        if (soundId == null || !Boolean.TRUE.equals(loadedSounds.get(soundId))) {
+        Integer soundId;
+        if (preferHighlightSoundForFocus(descriptor().id)) {
             soundId = soundMap.get(soundKey);
+        } else {
+            soundId = soundMap.get(techniqueCueKey(prefs.getTechnique(), "focus"));
+            if (soundId == null || !Boolean.TRUE.equals(loadedSounds.get(soundId))) {
+                soundId = soundMap.get(soundKey);
+            }
         }
         if (soundId == null) {
             final String fallback = descriptor().uiFocusFallbackAudio;
@@ -756,13 +801,8 @@ public class AudioController {
     }
 
     private String confirmCueAsset(String techniqueId) {
-        String themeId = descriptor().id;
-        String candidate = "audio/" + themeId + "-" + techniqueCueKey(techniqueId, "confirm") + ".wav";
-        if (assets().exists(candidate)) return candidate;
-        if ("naruto".equals(themeId)) {
-            String legacyCue = "audio/v5-" + techniqueId + "-confirm.wav";
-            if (assets().exists(legacyCue)) return legacyCue;
-        }
+        String resolved = resolveTechniqueCueAsset(assets(), descriptor().id, techniqueId, "confirm");
+        if (!resolved.isEmpty()) return resolved;
         return descriptor().uiConfirmAudio;
     }
 

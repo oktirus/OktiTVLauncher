@@ -93,8 +93,11 @@ public final class ThemeParser {
         if (!containsTechniqueId(techniques, defTech)) {
             throw new IOException("Default techniqueId not found in techniques: " + defTech);
         }
-        String defMusic = defaults != null ? defaults.optString("musicId", musicTracks.isEmpty() ? "" : musicTracks.get(0).getId())
-                : (musicTracks.isEmpty() ? "" : musicTracks.get(0).getId());
+        String firstTrack = musicTracks.isEmpty() ? "" : musicTracks.get(0).getId();
+        String wantedTrack = defaults != null ? defaults.optString("musicId", firstTrack) : firstTrack;
+        // The published Naruto v1 names a melody it does not have. Its music must still play.
+        String defMusic = musicTracks.stream().anyMatch(track -> track.getId().equals(wantedTrack))
+                ? wantedTrack : firstTrack;
         String defSound = defaults != null ? defaults.optString("highlightSoundId", highlightSounds.isEmpty() ? "" : highlightSounds.get(0).getId())
                 : (highlightSounds.isEmpty() ? "" : highlightSounds.get(0).getId());
         String defHero = defaults != null ? defaults.optString("runnerHeroId", "spark") : "spark";

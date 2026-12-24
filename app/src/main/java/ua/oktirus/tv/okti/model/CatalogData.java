@@ -133,17 +133,17 @@ public final class CatalogData {
             new AppDefinition("preview.vlc", "VLC", "vlc", "Відеоплеєр"),
             new AppDefinition("preview.plex", "Plex", "plex", "Домашнє кіно"),
             new AppDefinition("preview.youtube", "YouTube", "youtube", "Відео та трансляції", "com.google.android.youtube.tv"),
-            new AppDefinition("preview.tvbro", "TV Bro", "tvbro", "Браузер для телевізора", "com.phlox.tvwebbrowser", "browser"),
+            new AppDefinition("preview.tvbro", "TV Bro", "tvbro", "Браузер", "com.phlox.tvwebbrowser", "browser"),
             new AppDefinition("preview.kyivstar", "Київстар ТБ", "kyivstar", "Телебачення та кіно", "kyivstar", "київстар", "ua.kyivstar.tv"),
             new AppDefinition("preview.megogo", "MEGOGO", "megogo", "Кіно, канали та спорт"),
-            new AppDefinition("preview.sweettv", "SWEET.TV", "sweettv", "Канали та кіно українською", "sweet.tv", "sweet tv", "tv.sweet"),
+            new AppDefinition("preview.sweettv", "SWEET.TV", "sweettv", "Канали та кіно", "sweet.tv", "sweet tv", "tv.sweet"),
             new AppDefinition("preview.primevideo", "Prime Video", "primevideo", "Фільми та серіали", "prime video", "com.amazon.amazonvideo.livingroom"),
             new AppDefinition("preview.disneyplus", "Disney+", "disneyplus", "Історії та анімація", "disney", "com.disney.disneyplus"),
             new AppDefinition("preview.jellyfin", "Jellyfin", "jellyfin", "Особиста медіатека"),
             new AppDefinition("preview.sendfiles", "Send Files to TV", "sendfiles", "Передавання файлів", "send files", "com.yablio.sendfilestotv"),
             new AppDefinition("preview.xplore", "X-plore", "xplore", "Файловий менеджер", "x-plore", "com.lonelycatgames.xplore", "com.android.documentsui", "файли", "files", "documents", "document"),
             new AppDefinition("preview.livetv", "Live TV", "livetv", "Ефірне телебачення", "live tv", "com.google.android.tv", "com.android.tv", "телебачення"),
-            new AppDefinition("preview.settings", "Settings", "settings", "Параметри телевізора", "com.android.tv.settings", "com.android.settings", "налаштування"),
+            new AppDefinition("preview.settings", "Settings", "settings", "Параметри", "com.android.tv.settings", "com.android.settings", "налаштування"),
             new AppDefinition("preview.playstore", "Play Store", "playstore", "Магазин застосунків", "com.android.vending", "play store", "google play"),
             new AppDefinition("preview.playgames", "Play Games", "playgames", "Ігри та досягнення", "com.google.android.play.games", "play games")
     );
@@ -169,6 +169,6 @@ public final class CatalogData {
                 if (query.contains(alias.toLowerCase(Locale.ROOT))) return def.description;
             }
         }
-        return "Встановлений застосунок";
+        return "Застосунок";
     }
 }

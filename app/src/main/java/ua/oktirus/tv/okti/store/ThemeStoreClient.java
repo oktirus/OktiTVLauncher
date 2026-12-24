@@ -142,17 +142,25 @@ public final class ThemeStoreClient {
         }
     }
 
+    public byte[] downloadPreview(ThemeCatalogEntry entry) throws IOException {
+        return readBytes(entry.previewUrl);
+    }
+
     private JSONObject readJson(String address) throws IOException, JSONException {
+        return new JSONObject(new String(readBytes(address), StandardCharsets.UTF_8));
+    }
+
+    private byte[] readBytes(String address) throws IOException {
         HttpURLConnection conn = open(address);
         try (InputStream in = conn.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             byte[] buf = new byte[4096];
             int n;
             while ((n = in.read(buf)) != -1) {
                 checkCancelled();
-                if (out.size() + n > 256 * 1024) throw new IOException("Завеликий каталог тем.");
+                if (out.size() + n > 256 * 1024) throw new IOException("Завелика відповідь GitHub.");
                 out.write(buf, 0, n);
             }
-            return new JSONObject(new String(out.toByteArray(), StandardCharsets.UTF_8));
+            return out.toByteArray();
         } finally {
             conn.disconnect();
             activeConnection = null;

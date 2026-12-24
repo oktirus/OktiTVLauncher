@@ -303,10 +303,8 @@ public final class UpdateController {
                 installation = null;
                 discardReadyApk();
             }
-            String detail = error.getMessage();
-            if (!silent) message("Оновлення не виконано", error instanceof java.io.IOException
-                    && detail != null && !detail.contains("http") ? detail
-                    : "Не вдалося перевірити або встановити оновлення. Спробуйте пізніше.");
+            if (!silent) message("Оновлення не виконано", GitHubHttpHelper.userMessage(error,
+                    "Не вдалося перевірити або встановити оновлення. Спробуйте пізніше."));
             android.util.Log.w("OktiUpdate", "Update request failed: " + error.getClass().getSimpleName());
         });
     }

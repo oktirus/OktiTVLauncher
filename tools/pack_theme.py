@@ -139,7 +139,7 @@ def parse_java_catalog(java_path: str):
 THEME_SPECS = [
     {
         "id": "naruto",
-        "version": 1,
+        "version": 2,
         "name": "Наруто · Коноха",
         "subtitle": "Селище Схованого Листа · 10 технік чакри та біг лісом",
         "effectDriver": "naruto",
@@ -196,7 +196,7 @@ THEME_SPECS = [
         "defaults": {
             "sceneId": "dusk",
             "techniqueId": "gamabunta",
-            "musicId": "konoha",
+            "musicId": "1584791975",
             "highlightSoundId": "sharingan",
             "runnerHeroId": "naruto",
         },
@@ -590,6 +590,16 @@ def pack_manifest(manifest, manifest_json, files, preview_scene, output_dir=THEM
     meta = manifest["meta"]
     tid, ver = meta["id"], meta["version"]
     scenes, techniques = manifest["scenes"], manifest["techniques"]
+    choices = {
+        "sceneId": scenes, "techniqueId": techniques, "musicId": manifest["musicTracks"],
+        "highlightSoundId": manifest["highlightSounds"], "runnerHeroId": manifest["runner"]["heroes"],
+    }
+    unknown = {
+        key: value for key, value in manifest["defaults"].items()
+        if key in choices and value and value not in {item["id"] for item in choices[key]}
+    }
+    if unknown:
+        raise RuntimeError(f"Theme '{tid}' defaults name items it does not have: {unknown}")
     refs = [meta.get("brandLogoAsset"), *manifest["typography"].values(), *manifest["audio"].values()]
     for scene in scenes:
         refs.extend((scene["image"], scene["thumb"]))

@@ -2,9 +2,14 @@ package ua.oktirus.tv.okti.updates;
 
 import java.io.IOException;
 import java.net.HttpURLConnection;
+import java.net.SocketException;
+import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.URL;
+import java.net.UnknownHostException;
 import java.util.function.Consumer;
+
+import javax.net.ssl.SSLException;
 
 /**
  * Shared HTTPS GitHub request helper enforcing host allowlist, redirect cap,
@@ -29,6 +34,17 @@ public final class GitHubHttpHelper {
     }
 
     private GitHubHttpHelper() {}
+
+    /** Error text for the screen. The app's own messages are Ukrainian, the system's ones are not shown. */
+    public static String userMessage(Exception error, String fallback) {
+        String text = error.getMessage();
+        if (text != null && text.chars().anyMatch(c -> Character.UnicodeBlock.of(c) == Character.UnicodeBlock.CYRILLIC)) {
+            return text;
+        }
+        boolean offline = error instanceof UnknownHostException || error instanceof SocketException
+                || error instanceof SocketTimeoutException || error instanceof SSLException;
+        return offline ? "Немає зв’язку з GitHub. Перевірте інтернет." : fallback;
+    }
 
     public static void validateGitHubUrl(String rawUrl) throws IOException {
         try {

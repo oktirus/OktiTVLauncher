@@ -26,6 +26,7 @@ import ua.oktirus.tv.okti.theme.ActiveTheme;
 import ua.oktirus.tv.okti.theme.ThemeDescriptor;
 import ua.oktirus.tv.okti.theme.ThemeManager;
 import ua.oktirus.tv.okti.theme.ThemePalette;
+import ua.oktirus.tv.okti.updates.GitHubHttpHelper;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -64,7 +65,9 @@ public class ThemeStorePanel extends FrameLayout {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService networkExecutor = Executors.newSingleThreadExecutor();
     private final ExecutorService diskExecutor = Executors.newSingleThreadExecutor();
+    private final ExecutorService previewExecutor = Executors.newSingleThreadExecutor();
     private final Supplier<ThemeStoreClient> clients;
+    private final ThemeStoreClient previewClient;
     private final PreferencesManager prefs;
     private final Map<String, Bitmap> previewCache = new HashMap<>();
     private final List<ThemeManager.InstalledThemeSummary> cachedInstalled = new ArrayList<>();
@@ -87,6 +90,7 @@ public class ThemeStorePanel extends FrameLayout {
     ThemeStorePanel(Context context, Supplier<ThemeStoreClient> clients) {
         super(context);
         this.clients = clients;
+        this.previewClient = clients.get();
         this.prefs = new PreferencesManager(context);
         this.disabledThemeIds.addAll(prefs.getDisabledThemeIds());
         ActiveTheme theme = ActiveTheme.current();
@@ -226,8 +230,8 @@ public class ThemeStorePanel extends FrameLayout {
                     if (!isCurrentOperation(client)) return;
                     activeClient = null;
                     if (!silent) {
-                        String msg = e.getMessage() != null ? e.getMessage() : "Не вдалося завантажити каталог.";
-                        showStatus(msg + " Доступні локально встановлені теми та «Імпорт .zip».");
+                        showStatus(GitHubHttpHelper.userMessage(e, "Не вдалося завантажити каталог.")
+                                + " Доступні локально встановлені теми та «Імпорт .zip».");
                     }
                 });
             }
@@ -364,7 +368,7 @@ public class ThemeStorePanel extends FrameLayout {
         ImageView preview = new ImageView(ctx);
         preview.setScaleType(ImageView.ScaleType.CENTER_CROP);
         preview.setBackgroundColor(pal.ink);
-        if (installed) bindLocalPreviewAsync(preview, id, builtin);
+        bindPreviewAsync(preview, id, builtin, installed ? null : remote);
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(ActiveTheme.dp(ctx, 124), ActiveTheme.dp(ctx, 70));
         plp.rightMargin = ActiveTheme.dp(ctx, 14);
         row.addView(preview, plp);
@@ -563,8 +567,7 @@ public class ThemeStorePanel extends FrameLayout {
                     busyThemeId = null;
                     activeClient = null;
                     activeInstallation = null;
-                    String msg = e.getMessage() != null ? e.getMessage() : "Помилка встановлення теми.";
-                    showStatus(msg);
+                    showStatus(GitHubHttpHelper.userMessage(e, "Помилка встановлення теми."));
                     rebuild();
                 });
             } finally {
@@ -580,7 +583,7 @@ public class ThemeStorePanel extends FrameLayout {
     private void confirmDelete(String id, String name, long bytes, boolean active) {
         String freed = String.format(Locale.ROOT, "%.1f МБ", bytes / (1024.0 * 1024.0));
         String extra = active ? "\n\nЦя тема зараз активна — лаунчер перемкнеться на базову тему." : "";
-        new AlertDialog.Builder(getContext())
+        AlertDialog dialog = new AlertDialog.Builder(getContext())
                 .setTitle("Видалити тему «" + name + "»?")
                 .setMessage("Звільниться " + freed + " у пам’яті телевізора." + extra)
                 .setPositiveButton("Видалити", (d, w) -> {
@@ -590,23 +593,29 @@ public class ThemeStorePanel extends FrameLayout {
                 })
                 .setNegativeButton("Скасувати", null)
                 .show();
+        // One accidental OK must not delete a theme.
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus();
     }
 
-    private void bindLocalPreviewAsync(ImageView target, String id, boolean builtin) {
+    /** Shows the installed theme's own picture, or the catalog one when {@code remote} is given. */
+    private void bindPreviewAsync(ImageView target, String id, boolean builtin, ThemeCatalogEntry remote) {
         Bitmap cached = previewCache.get(id);
         if (cached != null) {
             target.setImageBitmap(cached);
             return;
         }
-        if (disposed || diskExecutor.isShutdown()) return;
+        if (disposed || diskExecutor.isShutdown() || (remote != null && remote.previewUrl.isEmpty())) return;
         final long gen = scanGen;
         final Context appCtx = getContext().getApplicationContext();
         try {
-            diskExecutor.execute(() -> {
+            (remote == null ? diskExecutor : previewExecutor).execute(() -> {
                 Bitmap bmp = null;
                 if (!disposed && gen == scanGen) {
                     try {
-                        if (builtin) {
+                        if (remote != null) {
+                            byte[] image = previewClient.downloadPreview(remote);
+                            bmp = BitmapFactory.decodeByteArray(image, 0, image.length);
+                        } else if (builtin) {
                             try (java.io.InputStream is = appCtx.getAssets().open("builtin/scenes/thumb-midnight_aurora.webp")) {
                                 bmp = BitmapFactory.decodeStream(is);
                             }
@@ -614,7 +623,7 @@ public class ThemeStorePanel extends FrameLayout {
                             File f = new File(ThemeManager.getThemeDir(appCtx, id), "preview.webp");
                             if (f.isFile()) bmp = BitmapFactory.decodeFile(f.getAbsolutePath());
                         }
-                    } catch (Exception ignored) {}
+                    } catch (Exception | OutOfMemoryError ignored) {}
                 }
                 final Bitmap result = bmp;
                 mainHandler.post(() -> {
@@ -681,8 +690,10 @@ public class ThemeStorePanel extends FrameLayout {
         cancelActiveOperation();
         activeCancelChip = null;
         mainHandler.removeCallbacksAndMessages(null);
+        previewClient.cancel();
         networkExecutor.shutdownNow();
         diskExecutor.shutdownNow();
+        previewExecutor.shutdownNow();
         for (Bitmap bmp : previewCache.values()) {
             if (bmp != null && !bmp.isRecycled()) bmp.recycle();
         }

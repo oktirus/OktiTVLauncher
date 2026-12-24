@@ -27,6 +27,15 @@ import java.util.*;
  */
 public class HogwartsSpellRenderer {
     private static final double TAU = Math.PI * 2.0;
+    // Light, smoke and metal shared by every Hogwarts pack; a pack may bring its own copy.
+    private static final String PATRONUS_MIST = "patronus-mist";
+    private static final String PATRONUS_CORONA = "patronus-corona";
+    private static final String PATRONUS_FILAMENT = "patronus-filament";
+    private static final String AVADA_SMOKE = "avada_kedavra-smoke";
+    private static final String AVADA_FILAMENT = "avada_kedavra-filament";
+    private static final String LUMOS_BEAM = "lumos-beam";
+    private static final String BRASS_RING = "time_turner-ring";
+    private static final String HOURGLASS = "time_turner-hourglass";
 
     public interface OnBitmapLoadedListener {
         void onBitmapLoaded(String name);
@@ -109,14 +118,6 @@ public class HogwartsSpellRenderer {
     private final RadialGradient patronusMoteGrad;
     private final RadialGradient avadaCoreGrad;
     private final RadialGradient avadaSparkGrad;
-    private Bitmap patronusMistTex;
-    private Bitmap patronusCoronaTex;
-    private Bitmap avadaSmokeTex;
-    private Bitmap patronusFilament;
-    private Bitmap avadaFilament;
-    private Bitmap lumosBeam;
-    private Bitmap brassRing;
-    private Bitmap hourglass;
     private final Paint filmPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private static final int GIMBAL_MESH = 8;
     private final float[] gimbalVertices = new float[2 * (GIMBAL_MESH + 1) * (GIMBAL_MESH + 1)];
@@ -195,12 +196,16 @@ public class HogwartsSpellRenderer {
         loadListeners.remove(listener);
     }
 
+    /** Pictures a spell draws with. Any other id draws as Lumos. */
     public static Set<String> platesFor(String spellId) {
-        if ("golden_snitch".equals(spellId)) {
-            return Collections.singleton("golden_snitch-idle");
-        }
-        if ("owl_post".equals(spellId)) return HogwartsOwl.PLATES;
-        return Collections.emptySet();
+        return switch (spellId == null ? "" : spellId) {
+            case "golden_snitch" -> Set.of("golden_snitch-idle");
+            case "owl_post" -> HogwartsOwl.PLATES;
+            case "patronus" -> Set.of(PATRONUS_MIST, PATRONUS_CORONA, PATRONUS_FILAMENT);
+            case "avada_kedavra", "phoenix_flame" -> Set.of(AVADA_SMOKE, AVADA_FILAMENT);
+            case "time_turner" -> Set.of(BRASS_RING, HOURGLASS);
+            default -> Set.of(LUMOS_BEAM);
+        };
     }
 
     public synchronized Bitmap ensureBitmap(String name) {
@@ -310,137 +315,7 @@ public class HogwartsSpellRenderer {
         snitchRigSource = null;
     }
 
-    private synchronized void recycleProceduralTextures() {
-        if (patronusMistTex != null && !patronusMistTex.isRecycled()) patronusMistTex.recycle();
-        if (patronusCoronaTex != null && !patronusCoronaTex.isRecycled()) patronusCoronaTex.recycle();
-        if (avadaSmokeTex != null && !avadaSmokeTex.isRecycled()) avadaSmokeTex.recycle();
-        if (patronusFilament != null) patronusFilament.recycle();
-        if (avadaFilament != null) avadaFilament.recycle();
-        patronusMistTex = null;
-        patronusCoronaTex = null;
-        avadaSmokeTex = null;
-        patronusFilament = null;
-        avadaFilament = null;
-        if (lumosBeam != null) lumosBeam.recycle();
-        if (brassRing != null) brassRing.recycle();
-        if (hourglass != null) hourglass.recycle();
-        lumosBeam = null;
-        brassRing = null;
-        hourglass = null;
-    }
-
-    private synchronized void ensureLumosBeam() {
-        if (lumosBeam != null || isDisposed) return;
-        // 360-degree volumetric god-rays radiating from the floating Lumos Maxima spell orb.
-        int size = 256;
-        float half = (size - 1) * 0.5f;
-        int[] pixels = new int[size * size];
-        for (int y = 0; y < size; y++) {
-            float dy = (y - half) / half;
-            for (int x = 0; x < size; x++) {
-                float dx = (x - half) / half;
-                float dist = (float) Math.hypot(dx, dy);
-                if (dist >= 1f) continue;
-                double ang = Math.atan2(dy, dx);
-                // Asymmetric volumetric shafts: soft clusters plus delicate thin rays.
-                float broad = (float) Math.pow(0.5 + 0.5 * Math.cos(ang * 4.0 + 0.35), 2.4);
-                float mid = (float) Math.pow(0.5 + 0.5 * Math.cos(ang * 8.0 - 0.85), 3.6);
-                float fine = (float) Math.pow(0.5 + 0.5 * Math.cos(ang * 16.0 + 1.4), 6.0);
-                float grain = 0.72f + 0.38f * valueNoise2D((float) Math.cos(ang) * 3.5f + 4f,
-                        (float) Math.sin(ang) * 3.5f + dist * 2.5f + 4f, 89);
-                float falloff = (float) Math.pow(1f - dist, 1.85);
-                float coreBoost = (float) Math.exp(-dist * dist * 9.0) * 0.85f;
-                float intensity = Math.min(1f, falloff * (0.14f + 0.44f * broad + 0.34f * mid + 0.32f * fine) * grain + coreBoost);
-                int alpha = Math.max(0, Math.min(255, Math.round(255f * intensity)));
-                // Warm pearl-white core blending smoothly to pale celestial sky-blue outward.
-                float cool = Math.min(1f, Math.max(0f, dist * 1.15f - 0.12f));
-                int rr = Math.round(255f - cool * 78f);
-                int gg = Math.round(248f - cool * 22f);
-                int bb = Math.round(224f + cool * 31f);
-                pixels[y * size + x] = (alpha << 24) | (rr << 16) | (gg << 8) | bb;
-            }
-        }
-        lumosBeam = Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888);
-    }
-
-    private synchronized void ensureTimeTurnerTextures() {
-        if (isDisposed) return;
-        if (brassRing == null) brassRing = createBrassRing();
-        if (hourglass == null) hourglass = createHourglass();
-    }
-
-    private static Bitmap createBrassRing() {
-        int size = 192;
-        float center = size * 0.5f;
-        Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(bitmap);
-        Paint metal = new Paint(Paint.ANTI_ALIAS_FLAG);
-        metal.setStyle(Paint.Style.STROKE);
-        metal.setColor(0xFF4E2814);
-        metal.setStrokeWidth(12f);
-        canvas.drawCircle(center, center, 84f, metal);
-        metal.setShader(new SweepGradient(center, center,
-                new int[]{0xFF66371B, 0xFFC48C3E, 0xFFFFEFAC, 0xFF9A5E28,
-                        0xFF553316, 0xFFE6B765, 0xFFFFEABB, 0xFF66371B},
-                new float[]{0f, 0.11f, 0.22f, 0.32f, 0.52f, 0.74f, 0.85f, 1f}));
-        metal.setStrokeWidth(9f);
-        canvas.drawCircle(center, center, 85f, metal);
-        metal.setStrokeWidth(2f);
-        canvas.drawCircle(center, center, 79.8f, metal);
-        canvas.drawCircle(center, center, 89f, metal);
-        metal.setShader(null);
-        metal.setStrokeWidth(1f);
-        for (int i = 0; i < 72; i++) {
-            double angle = i * TAU / 72;
-            float x = (float) Math.cos(angle);
-            float y = (float) Math.sin(angle);
-            float inner = i % 6 == 0 ? 81.3f : 83.8f;
-            metal.setColor(0xAC532A17);
-            canvas.drawLine(center + x * inner, center + y * inner, center + x * 87f, center + y * 87f, metal);
-            metal.setColor(0xA8FFE8B0);
-            canvas.drawLine(center + x * inner - y, center + y * inner + x,
-                    center + x * 87f - y, center + y * 87f + x, metal);
-        }
-        metal.setStyle(Paint.Style.FILL);
-        metal.setColor(0xFFCD994D);
-        canvas.drawCircle(center - 84f, center, 4.2f, metal);
-        canvas.drawCircle(center + 84f, center, 4.2f, metal);
-        return bitmap;
-    }
-
-    private static Bitmap createHourglass() {
-        Bitmap bitmap = Bitmap.createBitmap(64, 96, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(bitmap);
-        Paint glass = new Paint(Paint.ANTI_ALIAS_FLAG);
-        Path bulbs = new Path();
-        bulbs.moveTo(12f, 12f);
-        bulbs.cubicTo(9f, 32f, 21f, 40f, 29f, 47f);
-        bulbs.cubicTo(21f, 54f, 9f, 65f, 12f, 84f);
-        bulbs.lineTo(52f, 84f);
-        bulbs.cubicTo(55f, 65f, 43f, 54f, 35f, 47f);
-        bulbs.cubicTo(43f, 40f, 55f, 32f, 52f, 12f);
-        bulbs.close();
-        glass.setShader(new LinearGradient(12f, 0f, 52f, 0f,
-                new int[]{0xC9ACD9ED, 0x6D9C6942, 0x42172234, 0x8DD7B28B, 0xD3EDF4E7},
-                null, Shader.TileMode.CLAMP));
-        canvas.drawPath(bulbs, glass);
-        glass.setShader(null);
-        glass.setStyle(Paint.Style.STROKE);
-        glass.setColor(0xC6FFE1B4);
-        glass.setStrokeWidth(1.2f);
-        canvas.drawPath(bulbs, glass);
-        glass.setStyle(Paint.Style.FILL);
-        glass.setColor(0xDDF2BE6E);
-        canvas.drawOval(16f, 75f, 48f, 86f, glass);
-        glass.setShader(new LinearGradient(8f, 0f, 56f, 0f,
-                new int[]{0xFF653615, 0xFFFFDD8F, 0xFFAD6D32, 0xFFFFEABC, 0xFF673717},
-                null, Shader.TileMode.CLAMP));
-        canvas.drawRoundRect(8f, 5f, 56f, 14f, 3f, 3f, glass);
-        canvas.drawRoundRect(8f, 83f, 56f, 92f, 3f, 3f, glass);
-        return bitmap;
-    }
-
-    /** Deterministic smooth 2D value noise for organic film-grade mist, corona, and smoke textures. */
+    /** Deterministic smooth 2D value noise that shakes the plasma bolts. */
     private static float hash2(int ix, int iy, int seed) {
         int h = ix * 374761393 + iy * 668265263 + seed * 1442695041;
         h = (h ^ (h >>> 13)) * 1274126177;
@@ -459,168 +334,6 @@ public class HogwartsSpellRenderer {
         float c = hash2(ix, iy + 1, seed);
         float d = hash2(ix + 1, iy + 1, seed);
         return (a + (b - a) * u) + ((c + (d - c) * u) - (a + (b - a) * u)) * v;
-    }
-
-    private static float fbm2D(float x, float y, int seed) {
-        float sum = 0f;
-        float amp = 0.54f;
-        float freq = 1f;
-        for (int o = 0; o < 4; o++) {
-            sum += amp * valueNoise2D(x * freq, y * freq, seed + o * 31);
-            freq *= 2.04f;
-            amp *= 0.50f;
-        }
-        return sum;
-    }
-
-    private synchronized void ensurePatronusTextures() {
-        if (isDisposed) return;
-        if (patronusMistTex != null && !patronusMistTex.isRecycled()
-                && patronusCoronaTex != null && !patronusCoronaTex.isRecycled()) {
-            return;
-        }
-        final int sz = 256;
-        final float half = sz * 0.5f;
-        int[] mistPx = new int[sz * sz];
-        int[] coronaPx = new int[sz * sz];
-
-        for (int y = 0; y < sz; y++) {
-            float ny = (y - half) / half;
-            int row = y * sz;
-            for (int x = 0; x < sz; x++) {
-                float nx = (x - half) / half;
-                float dist = (float) Math.hypot(nx, ny);
-                if (dist >= 1.0f) continue;
-                float ang = (float) Math.atan2(ny, nx);
-
-                // 1. Swirled ethereal silvery-blue mist filaments (Order of the Phoenix reference)
-                float swirl = ang + (1.0f - dist) * 2.85f;
-                float sx = (float) Math.cos(swirl) * dist * 3.1f + 4.3f;
-                float sy = (float) Math.sin(swirl) * dist * 3.1f + 2.7f;
-                float warpX = fbm2D(sx + 1.7f, sy - 0.9f, 11) * 1.35f;
-                float warpY = fbm2D(sx - 1.2f, sy + 2.1f, 23) * 1.35f;
-                float n = fbm2D(sx + warpX, sy + warpY, 37);
-                // Carve silky smoke wisps concentrated around the icon rim (0.30..0.94 R)
-                float wisp = Math.max(0f, 1.0f - Math.abs(n * 2.0f - 1.02f) * 2.35f);
-                float cloud = Math.max(0f, (n - 0.34f) * 1.55f);
-                float ringEnv = smoothstep(0.16f, 0.48f, dist) * (1.0f - smoothstep(0.56f, 0.98f, dist));
-                float mistIntensity = Math.min(1f, (wisp * 0.72f + cloud * 0.52f) * ringEnv * 1.35f);
-                if (mistIntensity > 0.01f) {
-                    int a = Math.min(245, Math.round(mistIntensity * 225f));
-                    // Hot silver-white ridge fading into pearlescent ice blue
-                    float core = Math.min(1f, wisp * 1.15f);
-                    int rCol = Math.min(255, Math.round(118 + core * 137));
-                    int gCol = Math.min(255, Math.round(196 + core * 59));
-                    int bCol = 255;
-                    mistPx[row + x] = (a << 24) | (rCol << 16) | (gCol << 8) | bCol;
-                }
-
-                // 2. Ragged radiant Patronus shield corona rays (tunnel shield reference)
-                float rayCoord = (ang / (float) TAU + 0.5f) * 26.0f;
-                float rayNoise = valueNoise2D(rayCoord, dist * 2.4f, 71) * 0.65f
-                        + valueNoise2D(rayCoord * 2.3f + 3.1f, dist * 4.0f, 97) * 0.35f;
-                float rayReach = 0.56f + rayNoise * 0.42f;
-                float rayMask = (1.0f - smoothstep(rayReach * 0.45f, rayReach, dist))
-                        * smoothstep(0.18f, 0.44f, dist);
-                float spike = (float) Math.pow(Math.max(0f, rayNoise - 0.28f) / 0.72f, 1.65);
-                float cVal = Math.min(1f, rayMask * (0.28f + spike * 0.92f));
-                if (cVal > 0.01f) {
-                    int a = Math.min(230, Math.round(cVal * 205f));
-                    float hot = Math.min(1f, spike * 0.9f + (1f - dist) * 0.35f);
-                    int rCol = Math.min(255, Math.round(86 + hot * 169));
-                    int gCol = Math.min(255, Math.round(176 + hot * 79));
-                    int bCol = 255;
-                    coronaPx[row + x] = (a << 24) | (rCol << 16) | (gCol << 8) | bCol;
-                }
-            }
-        }
-        patronusMistTex = Bitmap.createBitmap(sz, sz, Bitmap.Config.ARGB_8888);
-        patronusMistTex.setPixels(mistPx, 0, sz, 0, 0, sz, sz);
-        patronusCoronaTex = Bitmap.createBitmap(sz, sz, Bitmap.Config.ARGB_8888);
-        patronusCoronaTex.setPixels(coronaPx, 0, sz, 0, 0, sz, sz);
-    }
-
-    private synchronized void ensureAvadaSmokeTexture() {
-        if (isDisposed) return;
-        if (avadaSmokeTex != null && !avadaSmokeTex.isRecycled()) return;
-        final int sz = 256;
-        final float half = sz * 0.5f;
-        int[] px = new int[sz * sz];
-
-        for (int y = 0; y < sz; y++) {
-            float ny = (y - half) / half;
-            int row = y * sz;
-            for (int x = 0; x < sz; x++) {
-                float nx = (x - half) / half;
-                float dist = (float) Math.hypot(nx, ny);
-                if (dist >= 1.0f) continue;
-                float ang = (float) Math.atan2(ny, nx);
-                // Turbulent toxic emerald smoke tendrils (Deathly Hallows duel reference)
-                float swirl = ang - (1.0f - dist) * 2.4f;
-                float sx = (float) Math.cos(swirl) * dist * 3.6f + 6.1f;
-                float sy = (float) Math.sin(swirl) * dist * 3.6f + 3.4f;
-                float wx = fbm2D(sx + 2.4f, sy, 131) * 1.45f;
-                float wy = fbm2D(sx, sy + 2.4f, 149) * 1.45f;
-                float n = fbm2D(sx + wx, sy + wy, 173);
-                float ridge = Math.max(0f, 1.0f - Math.abs(n * 2.0f - 1.0f) * 2.5f);
-                float env = smoothstep(0.18f, 0.46f, dist) * (1.0f - smoothstep(0.52f, 0.98f, dist));
-                float val = Math.min(1f, (ridge * 0.78f + Math.max(0f, n - 0.38f) * 0.75f) * env * 1.35f);
-                if (val > 0.01f) {
-                    int a = Math.min(235, Math.round(val * 215f));
-                    float hot = Math.min(1f, ridge * ridge * 1.25f);
-                    int rCol = Math.min(255, Math.round(14 + hot * 175));
-                    int gCol = Math.min(255, Math.round(148 + hot * 107));
-                    int bCol = Math.min(255, Math.round(64 + hot * 116));
-                    px[row + x] = (a << 24) | (rCol << 16) | (gCol << 8) | bCol;
-                }
-            }
-        }
-        avadaSmokeTex = Bitmap.createBitmap(sz, sz, Bitmap.Config.ARGB_8888);
-        avadaSmokeTex.setPixels(px, 0, sz, 0, 0, sz, sz);
-    }
-
-    private static float smoothstep(float edge0, float edge1, float x) {
-        float t = Math.max(0f, Math.min(1f, (x - edge0) / Math.max(0.0001f, edge1 - edge0)));
-        return t * t * (3f - 2f * t);
-    }
-
-    private synchronized void ensureFilament(boolean green) {
-        if (isDisposed) return;
-        if (green) {
-            if (avadaFilament == null) avadaFilament = createFilament(true);
-        } else if (patronusFilament == null) {
-            patronusFilament = createFilament(false);
-        }
-    }
-
-    private static Bitmap createFilament(boolean green) {
-        int width = 192;
-        int height = 64;
-        int[] pixels = new int[width * height];
-        int seed = green ? 271 : 83;
-        for (int x = 0; x < width; x++) {
-            float u = x / (float) (width - 1);
-            float taper = smoothstep(0f, 0.17f, u) * (1f - smoothstep(0.73f, 1f, u));
-            float exposure = valueNoise2D(u * 8.7f, 5.2f, seed);
-            float drift = 0.12f * (valueNoise2D(u * 15f, 1.3f, seed + 3) - 0.5f);
-            float radius = green ? 0.072f + exposure * 0.14f : 0.18f + exposure * 0.19f;
-            for (int y = 0; y < height; y++) {
-                float v = 2f * y / (height - 1) - 1f;
-                float distance = Math.abs(v - drift);
-                float grain = valueNoise2D(u * 26f, v * 8f, seed + 5);
-                float light = 1f - smoothstep(0f, radius, distance);
-                float spill = (1f - smoothstep(0.04f, 0.97f, Math.abs(v)))
-                        * (0.13f + grain * 0.28f);
-                float core = light * (green ? 0.36f + 0.63f * exposure : 0.11f + 0.45f * exposure);
-                float hot = smoothstep(0.04f, 0.79f, core);
-                int alpha = (int) (255f * taper * Math.min(1f, core + spill));
-                pixels[y * width + x] = Color.argb(alpha,
-                        (int) mix(green ? 62f : 143f, 247f, hot),
-                        (int) mix(194f, 255f, hot),
-                        (int) mix(green ? 140f : 239f, 250f, hot));
-            }
-        }
-        return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888);
     }
 
     /** Bend a feathered light profile along the original path, with varying width and tapered ends. */
@@ -726,7 +439,6 @@ public class HogwartsSpellRenderer {
         if (!keep.contains("golden_snitch-idle")) {
             recycleSnitchRig();
         }
-        recycleProceduralTextures();
         Iterator<Map.Entry<String, Bitmap>> it = bitmaps.entrySet().iterator();
         while (it.hasNext()) {
             Map.Entry<String, Bitmap> entry = it.next();
@@ -746,7 +458,6 @@ public class HogwartsSpellRenderer {
         requestTokens.clear();
         decodeExecutor.getQueue().clear();
         recycleSnitchRig();
-        recycleProceduralTextures();
         for (Bitmap bmp : bitmaps.values()) {
             if (bmp != null && !bmp.isRecycled()) bmp.recycle();
         }
@@ -764,7 +475,6 @@ public class HogwartsSpellRenderer {
         requestTokens.clear();
         loadListeners.clear();
         recycleSnitchRig();
-        recycleProceduralTextures();
         for (Bitmap bmp : bitmaps.values()) {
             if (bmp != null && !bmp.isRecycled()) bmp.recycle();
         }
@@ -1321,10 +1031,9 @@ public class HogwartsSpellRenderer {
     private synchronized void drawPatronus(Canvas canvas, float cx, float cy, float r, double t,
                                            float burstLife, boolean isPreview) {
         if (r <= 0f || isDisposed) return;
-        ensurePatronusTextures();
-        ensureFilament(false);
-        Bitmap mistRef = patronusMistTex;
-        Bitmap coronaRef = patronusCoronaTex;
+        Bitmap mistRef = ensureBitmap(PATRONUS_MIST);
+        Bitmap coronaRef = ensureBitmap(PATRONUS_CORONA);
+        Bitmap filament = ensureBitmap(PATRONUS_FILAMENT);
 
         double phase = isPreview ? 1.35 : t;
         float breathe = 1.0f + (float) Math.sin(phase * 2.1) * 0.035f + burstLife * 0.14f;
@@ -1407,7 +1116,7 @@ public class HogwartsSpellRenderer {
                     cx + (float) Math.cos(a2) * r2, cy + (float) Math.sin(a2) * r2,
                     cx + (float) Math.cos(a3) * (r0 * 1.06f), cy + (float) Math.sin(a3) * (r0 * 1.06f));
 
-            drawFilament(canvas, patronusFilament, rr * (0.066f + (i % 2) * 0.025f),
+            drawFilament(canvas, filament, rr * (0.066f + (i % 2) * 0.025f),
                     i % 2 == 0 ? 174 : 133, (float) baseAng);
         }
 
@@ -1452,7 +1161,7 @@ public class HogwartsSpellRenderer {
     private synchronized void drawLumos(Canvas canvas, float cx, float cy, float r,
                                         double t, float burstLife, boolean isPreview) {
         if (r <= 0f || isDisposed) return;
-        ensureLumosBeam();
+        Bitmap lumosBeam = ensureBitmap(LUMOS_BEAM);
         double phase = (isPreview ? 0.65 : t) % TAU;
         float burst = isPreview ? 0f : Math.min(1f, Math.max(0f, burstLife));
         float breath = 1f + (float) Math.sin(phase * 2.1) * 0.045f + burst * 0.16f;
@@ -1566,7 +1275,7 @@ public class HogwartsSpellRenderer {
 
     private void drawFilmStamp(Canvas canvas, Bitmap bitmap, float x, float y,
                                float width, float height, float rotation, int alpha) {
-        if (alpha <= 0) return;
+        if (bitmap == null || alpha <= 0) return;
         int save = canvas.save();
         canvas.rotate(rotation, x, y);
         dstRect.set(x - width * 0.5f, y - height * 0.5f, x + width * 0.5f, y + height * 0.5f);
@@ -1582,9 +1291,7 @@ public class HogwartsSpellRenderer {
     private synchronized void drawAvadaKedavra(Canvas canvas, float cx, float cy, float r, double t,
                                                float burstLife, boolean isPreview) {
         if (r <= 0f || isDisposed) return;
-        ensureAvadaSmokeTexture();
-        ensureFilament(true);
-        Bitmap smokeRef = avadaSmokeTex;
+        Bitmap smokeRef = ensureBitmap(AVADA_SMOKE);
 
         double phase = isPreview ? 1.2 : t;
         float crackle = (float) ((phase * 7.7) % 4096.0);
@@ -1704,13 +1411,12 @@ public class HogwartsSpellRenderer {
         for (int i = 1; i < count; i++) {
             tempPath.lineTo(boltX[i], boltY[i]);
         }
-        drawFilament(canvas, avadaFilament, dp(11f * widthScale), (int) (255f * alphaScale), count);
+        drawFilament(canvas, ensureBitmap(AVADA_FILAMENT), dp(11f * widthScale), (int) (255f * alphaScale), count);
     }
 
     private synchronized void drawTimeTurner(Canvas canvas, float cx, float cy, float r,
                                              double t, float burstLife, boolean isPreview) {
         if (r <= 0f || isDisposed) return;
-        ensureTimeTurnerTextures();
         double phase = isPreview ? 0.55 : t;
         float burst = isPreview ? 0f : Math.min(1f, Math.max(0f, burstLife));
         float y = cy - r * (isPreview ? 0.44f : 0.55f);
@@ -1739,12 +1445,14 @@ public class HogwartsSpellRenderer {
         drawGimbal(canvas, x, y, r, 0.28 + 0.20 * Math.sin(axis), -0.21, axis, alpha);
         drawGimbal(canvas, x, y, r * 0.79f, (t * 1.84 + 0.58) % TAU, axis + 0.30, -axis, alpha);
         drawGimbal(canvas, x, y, r * 0.58f, (t * -1.26 + 0.95) % TAU, -axis + 1.13, axis * 2.0, alpha);
-        drawFilmStamp(canvas, hourglass, x, y, r * 0.50f, r * 0.69f,
+        drawFilmStamp(canvas, ensureBitmap(HOURGLASS), x, y, r * 0.50f, r * 0.69f,
                 (float) (Math.sin(axis) * 13.0), alpha);
     }
 
     private void drawGimbal(Canvas canvas, float cx, float cy, float r,
                             double pitch, double yaw, double roll, int alpha) {
+        Bitmap brassRing = ensureBitmap(BRASS_RING);
+        if (brassRing == null) return;
         float sinPitch = (float) Math.sin(pitch);
         float cosPitch = (float) Math.cos(pitch);
         float sinYaw = (float) Math.sin(yaw);
@@ -1795,7 +1503,6 @@ public class HogwartsSpellRenderer {
     private synchronized void drawLumosTrail(Canvas canvas, float ax, float ay, float bx, float by,
                                              float len, float life) {
         if (isDisposed) return;
-        ensureLumosBeam();
         float progress = travelProgress(life);
         float r = Math.min(dp(54f), len * 0.40f);
         float lift = r * 1.15f;
@@ -1822,7 +1529,7 @@ public class HogwartsSpellRenderer {
             }
         }
         // Subtle departing god-ray shimmer + expanding ring at arrival.
-        drawFilmStamp(canvas, lumosBeam, x, y, r * 1.55f, r * 1.55f,
+        drawFilmStamp(canvas, ensureBitmap(LUMOS_BEAM), x, y, r * 1.55f, r * 1.55f,
                 progress * 90f, Math.round(140f * life));
         if (life < 0.72f) {
             float shock = r * (0.36f + (0.72f - life) * 1.1f);
@@ -1834,7 +1541,6 @@ public class HogwartsSpellRenderer {
     private synchronized void drawTimeTurnerTrail(Canvas canvas, float ax, float ay, float bx, float by,
                                                    float len, float life, double t) {
         if (isDisposed) return;
-        ensureTimeTurnerTextures();
         float progress = travelProgress(life);
         float r = Math.min(dp(35f), len * 0.34f);
         float startY = ay - r * 1.18f;
@@ -1879,7 +1585,7 @@ public class HogwartsSpellRenderer {
     private synchronized void drawPatronusTrail(Canvas canvas, float ax, float ay, float bx, float by,
                                                 float len, float normLife, double t) {
         if (isDisposed) return;
-        ensureFilament(false);
+        Bitmap filament = ensureBitmap(PATRONUS_FILAMENT);
         float nx = -(by - ay) / len;
         float ny = (bx - ax) / len;
         float fade = normLife * normLife;
@@ -1889,7 +1595,7 @@ public class HogwartsSpellRenderer {
         tempPath.reset();
         tempPath.moveTo(ax, ay);
         tempPath.quadTo((ax + bx) * 0.5f, (ay + by) * 0.5f + lift, bx, by);
-        drawFilament(canvas, patronusFilament, dp(20f * normLife + 8f), (int) (fade * 167f), 1.3f);
+        drawFilament(canvas, filament, dp(20f * normLife + 8f), (int) (fade * 167f), 1.3f);
 
         // 3 intertwined translucent silver vapor filaments
         for (int s = 0; s < 3; s++) {
@@ -1908,7 +1614,7 @@ public class HogwartsSpellRenderer {
                 if (i == 0) tempPath.moveTo(px, py);
                 else tempPath.lineTo(px, py);
             }
-            drawFilament(canvas, patronusFilament, dp(6.7f - s * 0.9f),
+            drawFilament(canvas, filament, dp(6.7f - s * 0.9f),
                     (int) (fade * (210f - s * 35f)), (float) (ph % TAU));
         }
 
@@ -1936,7 +1642,6 @@ public class HogwartsSpellRenderer {
     private synchronized void drawAvadaTrail(Canvas canvas, float ax, float ay, float bx, float by,
                                              float len, float normLife, double t) {
         if (isDisposed) return;
-        ensureFilament(true);
         float nx = -(by - ay) / len;
         float ny = (bx - ax) / len;
         float crackle = (float) ((t * 11.3) % 4096.0);
@@ -1945,7 +1650,7 @@ public class HogwartsSpellRenderer {
         tempPath.reset();
         tempPath.moveTo(ax, ay);
         tempPath.quadTo((ax + bx) * 0.5f + nx * dp(12f), (ay + by) * 0.5f + ny * dp(12f), bx, by);
-        drawFilament(canvas, avadaFilament, dp(24f * normLife + 6f), (int) (alpha * 68f), 2.4f);
+        drawFilament(canvas, ensureBitmap(AVADA_FILAMENT), dp(24f * normLife + 6f), (int) (alpha * 68f), 2.4f);
 
         // 2. Primary jagged Killing Curse bolt (11 segments, 3-pass plasma core)
         final int segs = 11;
