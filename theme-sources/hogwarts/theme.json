@@ -3,7 +3,7 @@
   "meta": {
     "id": "hogwarts",
     "version": 2,
-    "minCoreVersion": 9,
+    "minCoreVersion": 10,
     "name": "Гоґвортс · Кінохроніки",
     "subtitle": "35mm кінематографія · 20 сцен замку, 6 заклять і політ над замком",
     "effectDriver": "hogwarts",
@@ -67,7 +67,7 @@
     "sceneId": "hogwarts_lake",
     "techniqueId": "golden_snitch",
     "musicId": "castle_twilight",
-    "highlightSoundId": "lumos_chime",
+    "highlightSoundId": "deluminator",
     "runnerHeroId": "harry"
   },
   "scenes": [
@@ -583,6 +583,11 @@
   ],
   "highlightSounds": [
     {
+      "id": "deluminator",
+      "title": "Делюмінатор",
+      "asset": "audio/hp-deluminator-focus.wav"
+    },
+    {
       "id": "lumos_chime",
       "title": "Дзвін Люмоса",
       "asset": "audio/hp-lumos-focus.wav"
@@ -593,29 +598,14 @@
       "asset": "audio/hp-golden_snitch-focus.wav"
     },
     {
-      "id": "patronus_shimmer",
-      "title": "Подих Патронуса",
-      "asset": "audio/hp-patronus-focus.wav"
-    },
-    {
-      "id": "page_turn",
-      "title": "Шелест пергаменту",
-      "asset": "audio/hp-owl_post-focus.wav"
-    },
-    {
       "id": "time_tick",
       "title": "Цокіт Часовороту",
       "asset": "audio/hp-time_turner-focus.wav"
-    },
-    {
-      "id": "avada_bolt",
-      "title": "Спалах Авади Кедаври",
-      "asset": "audio/hp-avada_kedavra-focus.wav"
     }
   ],
   "audio": {
     "uiConfirm": "audio/hp-ui-chime.wav",
-    "uiFocusFallback": "audio/hp-lumos-focus.wav"
+    "uiFocusFallback": "audio/hp-deluminator-focus.wav"
   },
   "runner": {
     "title": "Політ над замком",
