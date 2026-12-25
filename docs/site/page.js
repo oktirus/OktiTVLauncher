@@ -19,7 +19,7 @@ themes.forEach(theme => theme.onclick = () => {
   videoControls.hidden = !watching;
   find('#overview').hidden = watching;
   if (watching) {
-    if (!tvVideo.getAttribute('src')) tvVideo.src = 'media/okti-tv.mp4';
+    if (!tvVideo.getAttribute('src')) tvVideo.src = 'media/okti-tv.mp4?v=20261225';
     tvVideo.play().catch(() => {});
     return;
   }

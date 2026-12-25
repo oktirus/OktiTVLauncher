@@ -10,18 +10,20 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://oktitv.oktirus.site/">
 <meta property="og:description" content="Український лаунчер для Android TV та Google TV. Подивись огляд, обери тему та встанови Okti TV за інструкцією.">
-<meta property="og:image" content="https://oktitv.oktirus.site/media/christmas.webp">
-<meta property="og:image:alt" content="Головний екран Okti TV з темою «Українське Різдво»">
+<meta property="og:image" content="https://oktitv.oktirus.site/site/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Головний екран Okti TV з темою «Гоґвортс · Кінохроніки»">
 <link rel="icon" href="site/logo.svg">
-<link rel="stylesheet" href="site/style.css">
-<script defer src="site/page.js?v=20261219"></script>
+<link rel="stylesheet" href="site/style.css?v=20261225">
+<script defer src="site/page.js?v=20261225"></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">До вмісту</a>
 <header class="wrap">
   <a class="brand" href="#top"><img loading="lazy" src="site/logo.svg" width="40" height="36" alt="">Okti TV</a>
   <button type="button" class="menu-button" aria-controls="site-nav" aria-expanded="false" hidden>Меню</button>
-  <nav id="site-nav" aria-label="Розділи"><a href="#screens">Можливості</a><a href="#upcoming">Майбутні теми</a><a href="#install">Встановлення</a><a href="#faq">Запитання</a></nav>
+  <nav id="site-nav" aria-label="Розділи"><a href="#screens">Можливості</a><a href="#upcoming">Наступна тема</a><a href="#install">Встановлення</a><a href="#faq">Запитання</a></nav>
   <a class="github" href="https://github.com/oktirus/OktiTVLauncher">GitHub <span aria-hidden="true">↗</span></a>
 </header>
 <main id="main">
@@ -32,71 +34,73 @@
     <p>Український лаунчер для Android TV та Google TV. Змінюй теми, шпалери, музику й анімації. Залишай на головному екрані лише те, чим користуєшся.</p>
     <div class="actions">
       <a class="cta" data-apk href="https://oktitv.oktirus.site/download/OktiTV.apk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Завантажити APK</a>
-      <a class="watch" href="media/okti-tv.mp4" id="watch-overview"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path fill="currentColor" stroke="none" d="M10 7.5v9l7-4.5z"/></svg>Огляд · 1:17</a>
+      <a class="watch" href="media/okti-tv.mp4?v=20261225" id="watch-overview"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path fill="currentColor" stroke="none" d="M10 7.5v9l7-4.5z"/></svg>Огляд · 1:22</a>
     </div>
     <a class="install-shortcut" href="#install">Як встановити</a>
-    <small><a id="release" href="https://github.com/oktirus/OktiTVLauncher/releases/tag/v1.4.4">Версія <span data-version>1.4.4</span></a> · <span id="size">731 КіБ</span> · Android 8.0 і новіші</small>
+    <small><a id="release" href="https://github.com/oktirus/OktiTVLauncher/releases/tag/v1.4.7">Версія <span data-version>1.4.7</span></a> · <span id="size">741 КіБ</span> · Android 8.0 і новіші</small>
     <p class="home-note">Можна спробувати зі штатною кнопкою Home.</p>
     <small id="release-status" role="status" hidden>Не вдалося перевірити версію. <a href="https://github.com/oktirus/OktiTVLauncher/releases/latest">Перевірити на GitHub ↗</a></small>
   </div>
   <div class="stage" id="screens">
     <div class="themes" role="group" aria-label="Що показати на телевізорі">
       <button data-theme="overview" aria-pressed="false">▶ Огляд</button>
-      <button data-theme="winter" aria-pressed="true">Українське Різдво</button>
+      <button data-theme="hogwarts" aria-pressed="true">Гоґвортс</button>
+      <button data-theme="winter" aria-pressed="false">Різдво</button>
       <button data-theme="konoha" aria-pressed="false">Коноха</button>
       <button data-theme="base" aria-pressed="false">Базова</button>
     </div>
-    <img class="light" src="media/christmas.webp" alt="">
-    <div class="tv"><button type="button" id="enlarge" aria-label="Відкрити знімок на весь екран"><img id="screen" src="media/christmas.webp" alt="Колядники з різдвяною зіркою та обрані застосунки"></button><video id="tv-video" controls playsinline preload="none" tabindex="-1" hidden aria-label="Відеоогляд Okti TV"></video></div>
+    <img class="light" src="site/hogwarts.webp?v=20261225" alt="">
+    <div class="tv"><button type="button" id="enlarge" aria-label="Відкрити знімок на весь екран"><img id="screen" src="site/hogwarts.webp?v=20261225" alt="Полярна сова над іконкою застосунку на тлі нічного Гоґвортсу"></button><video id="tv-video" controls playsinline preload="none" tabindex="-1" hidden aria-label="Відеоогляд Okti TV"></video></div>
     <div class="video-actions" hidden><button type="button" id="toggle-video">Пауза</button><button type="button" id="toggle-sound">Вимкнути звук</button></div>
     <div class="controls"><button aria-label="Попередній екран">←</button><span aria-live="polite" id="caption">Головний екран</span><button aria-label="Наступний екран">→</button></div>
   </div>
 </section>
 <section id="overview" class="wrap">
   <h2>Огляд лаунчера</h2>
-  <div class="gallery" data-group="winter">
-    <button aria-pressed="true" data-info="У темі «Українське Різдво» можна вибрати одну з 25 зимових сцен і ввімкнути колядки."><img src="media/christmas.webp" alt="Колядники з різдвяною зіркою та обрані застосунки">Головний екран</button>
-    <button aria-pressed="false" data-info="Стрілками на пульті переходь між застосунками. Зірка покаже, який із них відкриється після натискання OK."><img loading="lazy" src="site/winter-48.webp" alt="Зірка над іконкою на тлі засніженої хати">Різдвяна зірка</button>
-    <button aria-pressed="false" data-info="Щоб змінити шпалери, вибери назву сцени під цитатою й натисни OK."><img loading="lazy" src="media/scenes.webp" alt="Галерея зимових сцен">Шпалери</button>
+  <div class="gallery" data-group="hogwarts">
+    <button aria-pressed="true" data-info="Обери «Совину пошту» серед заклять, і полярна сова Гедвіґа перелітатиме до вибраного застосунку, озиратиметься й чиститиме пір’я."><img src="site/hogwarts.webp?v=20261225" alt="Полярна сова над іконкою застосунку на тлі нічного Гоґвортсу">Головний екран</button>
+    <button aria-pressed="false" data-info="Обери, що супроводжуватиме тебе між застосунками: золотий снич, сова, Патронус, Люмос Максима, Авада Кедавра чи Часоворот."><img loading="lazy" src="site/hogwarts-spells.webp" alt="Панель «Закляття» з шістьма ефектами">Закляття</button>
+    <button aria-pressed="false" data-info="У темі 20 шпалер: Велика зала, Алея Діаґон, платформа 9¾, засніжений Гоґсмід та інші місця. Щоб змінити шпалери, натисни верхню кнопку в меню праворуч."><img loading="lazy" src="site/hogwarts-scenes.webp" alt="Галерея шпалер із замком, залами й Гоґвортським експресом">Шпалери</button>
+    <button aria-pressed="false" data-info="Грай за Гаррі, Гедвіґу або снич. Кнопка ↑ підіймає над перешкодою, ↓ допомагає прослизнути під нею."><img loading="lazy" src="site/hogwarts-run.webp" alt="Сова летить над казаном на тлі нічного замку">Політ над замком</button>
+  </div>
+  <div class="gallery" data-group="winter" hidden>
+    <button aria-pressed="false" data-info="У темі «Українське Різдво» можна вибрати одну з 25 зимових сцен і ввімкнути колядки."><img loading="lazy" src="media/christmas.webp?v=20261225" alt="Колядники з різдвяною зіркою та обрані застосунки">Головний екран</button>
+    <button aria-pressed="false" data-info="Стрілками на пульті переходь між застосунками. Зірка покаже, який із них відкриється після натискання OK."><img loading="lazy" src="site/winter-48.webp?v=20261225" alt="Зірка над іконкою на тлі засніженої хати">Різдвяна зірка</button>
+    <button aria-pressed="false" data-info="Щоб змінити шпалери, натисни верхню кнопку в меню праворуч."><img loading="lazy" src="media/scenes.webp?v=20261225" alt="Галерея зимових сцен">Шпалери</button>
     <button aria-pressed="false" data-info="Вибери значок гри на головному екрані. Натисни OK для старту, ↑ для стрибка та ↓ для підкату."><img loading="lazy" src="site/winter-70.webp" alt="Зимовий забіг серед ялинок">Різдвяний забіг</button>
   </div>
   <div class="gallery" data-group="konoha" hidden>
-    <button aria-pressed="false" data-info="На головному екрані видно шість обраних застосунків. Утримуй OK на картці, щоб змінити її місце."><img loading="lazy" src="media/konoha.webp" alt="Наруто біля будинків Конохи">Головний екран</button>
-    <button aria-pressed="false" data-info="Обери одну з десяти технік для переходу між застосунками."><img src="media/techniques.webp" alt="Вибір техніки навігації">Техніки</button>
-    <button aria-pressed="false" data-info="У Конохі є 18 сцен. Коли повернешся до теми, на екрані залишиться твоя улюблена."><img loading="lazy" src="site/konoha-scenes.webp" alt="Галерея сцен Конохи">Шпалери</button>
+    <button aria-pressed="false" data-info="На головному екрані видно сім обраних застосунків. Утримуй OK на картці, щоб змінити її місце."><img loading="lazy" src="media/konoha.webp?v=20261225" alt="Наруто біля будинків Конохи">Головний екран</button>
+    <button aria-pressed="false" data-info="Обери одну з десяти технік для переходу між застосунками."><img src="media/techniques.webp?v=20261225" alt="Вибір техніки навігації">Техніки</button>
+    <button aria-pressed="false" data-info="У Коносі є 18 сцен. Коли повернешся до теми, на екрані залишиться твоя улюблена."><img loading="lazy" src="site/konoha-scenes.webp?v=20261225" alt="Галерея сцен Конохи">Шпалери</button>
     <button aria-pressed="false" data-info="Вибери героя стрілками ліворуч або праворуч і почни забіг кнопкою OK."><img loading="lazy" src="media/runner.webp" alt="Забіг лісовою стежкою">Ліс Конохи</button>
   </div>
   <div class="gallery" data-group="base" hidden>
-    <button aria-pressed="false" data-info="Базова тема відкривається після встановлення. Набір іконок залежить від застосунків на твоєму телевізорі."><img loading="lazy" src="site/base.webp" alt="Іконки Live TV, налаштувань, Play Store та Play Games">Головний екран</button>
-    <button aria-pressed="false" data-info="У магазині можна завантажити інше оформлення. Перелік тем на телевізорі може відрізнятися від знімка."><img loading="lazy" src="site/base-store.webp" alt="Магазин у базовій темі">Магазин тем</button>
+    <button aria-pressed="false" data-info="Базова тема відкривається після встановлення. Набір іконок залежить від застосунків на твоєму телевізорі."><img loading="lazy" src="site/base.webp?v=20261225" alt="Іконки налаштувань, Play Store та Play Games">Головний екран</button>
+    <button aria-pressed="false" data-info="У магазині можна завантажити інше оформлення. Перелік тем на телевізорі може відрізнятися від знімка."><img loading="lazy" src="site/base-store.webp?v=20261225" alt="Магазин у базовій темі">Магазин тем</button>
     <button aria-pressed="false" data-info="Мінігра вже є в базовій темі. Для керування вистачить пульта."><img loading="lazy" src="site/base-run.webp" alt="Синя комета долає перешкоди під зоряним небом">Okti Runner</button>
   </div>
-  <p id="info" aria-live="polite">У темі «Українське Різдво» можна вибрати одну з 25 зимових сцен і ввімкнути колядки.</p>
+  <p id="info" aria-live="polite">Обери «Совину пошту» серед заклять, і полярна сова Гедвіґа перелітатиме до вибраного застосунку, озиратиметься й чиститиме пір’я.</p>
 </section>
 <p class="wrap motto">Улюблені застосунки<br>в одному ряду.</p>
 <section id="comparison" class="wrap compare-section">
   <h2>Той самий телевізор. Інший головний екран.</h2>
   <div class="comparison">
-    <img loading="lazy" src="media/konoha.webp" alt="Головний екран Okti TV з темою «Наруто · Коноха»">
+    <img loading="lazy" src="media/konoha.webp?v=20261225" alt="Головний екран Okti TV з темою «Наруто · Коноха»">
     <img loading="lazy" class="before-image" src="site/compare-stock.webp" alt="Стандартний головний екран Android TV">
   </div>
   <label class="compare-control"><span>Android TV</span><input type="range" aria-label="Показати більше Okti TV" min="0" max="100" value="50"><span>Okti TV</span></label>
   <p class="note">Стандартний Android TV і головний екран Okti TV з темою «Наруто · Коноха».</p>
 </section>
 <section id="upcoming" class="wrap">
-  <h2>Майбутні теми</h2>
-  <p>Ці теми ще не доступні в магазині. Ось як вони виглядають у тестовій версії Okti TV.</p>
-  <div class="previews">
-    <article>
-      <img loading="lazy" src="site/ghibli.webp" alt="Тоторо під деревом, сонячний ліс і тематичні іконки застосунків">
+  <h2>Наступна тема</h2>
+  <div class="next-theme">
+    <img loading="lazy" src="site/ghibli.webp?v=20261225" alt="Тоторо під деревом, сонячний ліс і тематичні іконки застосунків">
+    <div>
       <h3>Долина Ghibli</h3>
       <p>Лісова стежка, сонце між гілками й маленькі духи, які рухаються за пультом від іконки до іконки.</p>
-    </article>
-    <article>
-      <img loading="lazy" src="site/hogwarts.webp" alt="Вечірня вуличка з ліхтарями й золотим сничем над іконкою">
-      <h3>Гоґвортс · Кінохроніки</h3>
-      <p>Вечірні вулиці й краєвиди замку. Обери, хто супроводжуватиме тебе між застосунками — золотий снич чи сова.</p>
-    </article>
+      <p>Теми ще немає в магазині. Так вона виглядає в тестовій версії Okti TV.</p>
+    </div>
   </div>
 </section>
 <section id="compatibility" class="wrap block">
@@ -150,7 +154,7 @@
         <li>Якщо читаєш з телефона чи комп’ютера, введи в браузері телевізора адресу цієї сторінки<span id="site-address"></span>. На телевізорі натисни <a data-apk href="https://oktitv.oktirus.site/download/OktiTV.apk">«Завантажити APK»</a>.</li>
         <li>Дочекайся завершення завантаження. У меню браузера відкрий <b>Завантаження (Downloads)</b> і натисни OK на файлі <b><span data-filename>OktiTV.apk</span></b>. Підтвердь встановлення.</li>
       </ol>
-      <a href="site/install-tv-browser.mp4" data-video="Встановлення через браузер">Дивитися інструкцію · 1:56</a>
+      <a href="site/install-tv-browser.mp4?v=20261225" data-video="Встановлення через браузер">Дивитися інструкцію · 2:01</a>
     </details>
     <details><summary>Через USB</summary>
       <ol>
@@ -159,7 +163,7 @@
         <li>На телевізорі відкрий файловий менеджер. Якщо його немає, встанови <b>X-plore File Manager</b> з Google Play. Дозволь доступ до файлів, коли з’явиться запит.</li>
         <li>Вибери USB або назву флешки, знайди файл Okti TV з розширенням .apk і натисни OK. Далі підтвердь встановлення.</li>
       </ol>
-      <a href="site/install-usb.mp4" data-video="Встановлення з флешки">Дивитися інструкцію · 2:04</a>
+      <a href="site/install-usb.mp4?v=20261225" data-video="Встановлення з флешки">Дивитися інструкцію · 2:09</a>
     </details>
     <details><summary>З телефона Android</summary>
       <ol>
@@ -169,7 +173,7 @@
         <li>На телефоні вибери <b>Send</b> (надіслати) → Download → <span data-filename>OktiTV.apk</span>. Натисни назву свого телевізора й дочекайся завершення передачі.</li>
         <li>На телевізорі вибери отриманий файл і натисни <b>Open</b>. Якщо файл не відкрився, знайди його в папці Download через файловий менеджер, наприклад X-plore з Google Play. Далі підтвердь встановлення.</li>
       </ol>
-      <a href="site/install-phone.mp4" data-video="Встановлення з телефона">Дивитися інструкцію · 2:00</a>
+      <a href="site/install-phone.mp4?v=20261225" data-video="Встановлення з телефона">Дивитися інструкцію · 2:05</a>
     </details>
     <details><summary>З комп’ютера через ADB</summary>
       <p>Цей спосіб для Windows і телевізорів із бездротовим налагодженням. Якщо такого пункту немає, вибери USB або телефон.</p>
@@ -182,7 +186,7 @@
         <li>Підтвердь запит на ТВ, якщо він з’явиться. Знайди телевізор зі статусом <b>device</b>. У наступній команді підстав його ідентифікатор із першої колонки замість прикладу.<code>.\adb.exe -s 192.168.1.50:40231 install -r .\<span data-filename>OktiTV.apk</span></code></li>
         <li>Після <b>Success</b> вимкни бездротове налагодження. Відкрий Okti TV у списку застосунків і перейди до вибору теми. Штатний лаунчер можна залишити активним.</li>
       </ol>
-      <a href="site/install-adb.mp4" data-video="Встановлення через ADB">Дивитися інструкцію · 1:24</a>
+      <a href="site/install-adb.mp4?v=20261225" data-video="Встановлення через ADB">Дивитися інструкцію · 1:29</a>
     </details>
   </div>
 
@@ -198,7 +202,7 @@
   <p>Спочатку відкриється темно-синій екран з іконками. Якщо з’явиться запит про домашній екран, вибери <b>Пізніше</b>, щоб спершу спробувати лаунчер.</p>
   <ol>
     <li>Пультом вибери значок налаштувань угорі праворуч і натисни OK. Відкрий <b>Оформлення та теми → Магазин тем</b>.</li>
-    <li>Вибери «Українське Різдво» або «Наруто · Коноха». Натисни <b>Завантажити</b>, дочекайся завершення й вибери <b>Застосувати</b>.</li>
+    <li>Вибери «Гоґвортс · Кінохроніки», «Українське Різдво» або «Наруто · Коноха». Натисни <b>Завантажити</b>, дочекайся завершення й вибери <b>Застосувати</b>.</li>
     <li>Повернись кнопкою «Назад». Стрілками вибери застосунок і натисни OK. Якщо хочеш відкривати Okti TV кнопкою з будиночком, <a href="#home">налаштуй Home</a>.</li>
   </ol>
   </div>
@@ -206,7 +210,7 @@
 </section>
 <section id="news" class="wrap block">
   <h2>Що нового</h2>
-  <p id="release-notes">У 1.4.4 виправлено рух сови в Гоґвортсі. Лаунчер продовжує перевіряти оновлення, поки відкритий головний екран.</p>
+  <p id="release-notes">Виправлено перевірку підпису під час вбудованого оновлення на частині телевізорів і приставок (Android 9–11). Також включено всі зміни 1.4.6: нову тему «Гоґвортс · Кінохроніки», оновлений головний екран і покращену стабільність.</p>
   <a id="release-history" href="https://github.com/oktirus/OktiTVLauncher/releases">Усі релізи на GitHub ↗</a>
 </section>
 <section id="faq" class="wrap block">
@@ -215,7 +219,7 @@
   <details><summary>Чи можна спробувати без зміни Home?</summary><p>Так. Відкрий Okti TV зі списку застосунків. Кнопка Home і далі вестиме на звичний екран.</p></details>
   <details id="home"><summary>Як відкривати Okti TV кнопкою Home?</summary><p>У базовій темі відкрий Налаштування → Телевізор і HOME → Домашній екран. Вибери Okti TV на постійній основі. Якщо Google TV не дає вибору, скористайся службою «Okti TV після Home» у тому самому розділі й увімкни її у спеціальних можливостях Android.</p></details>
   <details><summary>Як повернути попередній екран?</summary><p>Вимкни службу «Okti TV після Home», якщо вмикав її. У налаштуваннях Android вибери попередній домашній застосунок.</p></details>
-  <details><summary>Де взяти додаткові теми?</summary><p>Базова тема вже в APK. Натисни Menu → Оформлення та теми → Магазин тем. У Конохі магазин у розділі «Вигляд». Перелік залежить від <a href="https://github.com/oktirus/OktiTVThemes">каталогу на GitHub</a>.</p></details>
+  <details><summary>Де взяти додаткові теми?</summary><p>Базова тема вже в APK. Натисни Menu → Оформлення та теми → Магазин тем. Перелік залежить від <a href="https://github.com/oktirus/OktiTVThemes">каталогу на GitHub</a>.</p></details>
   <details><summary>Як оновити лаунчер і теми?</summary><p>Okti TV запропонує оновлення на головному екрані. Перевірити вручну можна в розділі «Система й оновлення». Теми оновлюються окремо. Для нових анімацій іноді потрібно спершу оновити лаунчер.</p></details>
   <h3>Якщо щось пішло не так</h3>
   <details><summary>Телевізор не бачить APK</summary><p>Відкрий папку «Завантаження» або USB у файловому менеджері й дозволь доступ до файлів. Розширення має бути .apk. Якщо завантаження перервалося, отримай файл повторно.</p></details>
@@ -227,7 +231,7 @@
   <p>Сайт підраховує відвідування й завантаження APK без рекламних трекерів, cookie та запису IP-адрес у статистику.</p>
   <a class="report-link" href="https://github.com/oktirus/OktiTVLauncher/issues/new?title=Okti%20TV%3A%20&amp;body=%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D1%8C%20%D0%A2%D0%92%3A%0AAndroid%3A%0AOkti%20TV%3A%0A%D0%9A%D1%80%D0%BE%D0%BA%D0%B8%20%D0%B4%D0%BB%D1%8F%20%D0%B2%D1%96%D0%B4%D1%82%D0%B2%D0%BE%D1%80%D0%B5%D0%BD%D0%BD%D1%8F%3A%0A">Повідомити про помилку на GitHub ↗</a>
 </section>
-<div class="wrap end"><a class="cta" data-apk href="https://oktitv.oktirus.site/download/OktiTV.apk">Завантажити APK · <span data-version>1.4.4</span></a></div>
+<div class="wrap end"><a class="cta" data-apk href="https://oktitv.oktirus.site/download/OktiTV.apk">Завантажити APK · <span data-version>1.4.7</span></a></div>
 </main>
 <footer class="wrap"><a href="#top">Okti TV ↑</a><span>Фанатський проєкт Oktirus</span><a href="https://github.com/oktirus/OktiTVLauncher/issues">Повідомити про проблему ↗</a></footer>
 <dialog id="gallery-dialog" aria-label="Знімки Okti TV"><div><strong id="gallery-caption"></strong><button type="button" data-close aria-label="Закрити галерею">×</button></div><img alt=""><div class="gallery-tools"><button type="button" id="gallery-prev" aria-label="Попередній знімок">←</button><button type="button" id="zoom-image" aria-pressed="false" aria-label="Масштаб">+</button><button type="button" id="gallery-next" aria-label="Наступний знімок">→</button></div></dialog>

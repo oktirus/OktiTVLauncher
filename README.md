@@ -2,12 +2,12 @@
 
 <p align="center">
   <strong>Домашній екран для Android TV і Google TV з українським інтерфейсом</strong><br>
-  Перемикайся між Конохою та українським Різдвом. Обрані застосунки залишаться на своїх місцях.
+  Перемикайся між Гоґвортсом, Конохою та українським Різдвом. Обрані застосунки залишаться на своїх місцях.
 </p>
 
 <p align="center">
   <a href="https://oktitv.oktirus.site/"><strong>Сайт Okti TV</strong></a>
-  · <a href="https://github.com/oktirus/OktiTVLauncher/releases/download/v1.4.4/OktiTV-1.4.4-debug.apk"><strong>Завантажити APK 1.4.4</strong></a>
+  · <a href="https://oktitv.oktirus.site/download/OktiTV.apk"><strong>Завантажити APK</strong></a>
   · <a href="https://github.com/oktirus/OktiTVLauncher/releases/latest">Останній реліз</a>
   · <a href="#install">Встановлення</a>
   · <a href="#home">Кнопка Home</a>
@@ -18,12 +18,13 @@
 
 [![Дивитися огляд Okti TV — на головному екрані колядники з різдвяною зіркою та обрані застосунки](docs/media/christmas.webp)](docs/media/okti-tv.mp4)
 
-**[▶ Дивитися огляд зі звуком · 1 хв 17 с](docs/media/okti-tv.mp4)** · [Завантажити MP4](https://raw.githubusercontent.com/oktirus/OktiTVLauncher/main/docs/media/okti-tv.mp4)
+**[▶ Дивитися огляд зі звуком · 1 хв 22 с](docs/media/okti-tv.mp4)** · [Завантажити MP4](https://raw.githubusercontent.com/oktirus/OktiTVLauncher/main/docs/media/okti-tv.mp4)
 
-**00:00** Коноха · **00:09** Техніки навігації · **00:19** Вибір шпалер · **00:25** Ліс Конохи<br>
-**00:37** Магазин тем · **00:41** Українське Різдво · **00:59** Зимові сцени · **01:04** Різдвяний забіг
+**00:00** Гоґвортс · **00:05** Шпалери · **00:14** Закляття · **00:19** Політ над замком<br>
+**00:25** Коноха · **00:29** Техніки навігації · **00:38** Сцени Конохи · **00:45** Ліс Конохи<br>
+**00:50** Магазин тем · **00:54** Українське Різдво · **01:03** Зимові сцени · **01:12** Різдвяний забіг
 
-Запис із демонстраційної збірки 1.4.2. Увімкни звук, щоб почути, як разом із темою змінюються музика й звуки пульта.
+Знято на емуляторі з Okti TV 1.4.6. Музику для ролика створено окремо, у темах вона інша.
 
 ## Можливості
 
@@ -35,13 +36,17 @@
 
 ## Скриншоти
 
+| Гоґвортс · Кінохроніки | Закляття |
+| --- | --- |
+| [![Полярна сова над іконкою застосунку на тлі нічного Гоґвортсу](docs/site/hogwarts.webp)](docs/site/hogwarts.webp) | [![Панель «Закляття» з шістьма ефектами](docs/site/hogwarts-spells.webp)](docs/site/hogwarts-spells.webp) |
+
 | Наруто · Коноха | Техніки навігації |
 | --- | --- |
 | [![Гамабунта над обраним застосунком на тлі Конохи](docs/media/konoha.webp)](docs/media/konoha.webp) | [![Вибір техніки для переміщення між картками](docs/media/techniques.webp)](docs/media/techniques.webp) |
 
 | Магазин тем | Зимові сцени |
 | --- | --- |
-| [![Вибір між базовою темою, Українським Різдвом і Конохою](docs/media/store.webp)](docs/media/store.webp) | [![Галерея різдвяних шпалер](docs/media/scenes.webp)](docs/media/scenes.webp) |
+| [![Вибір між базовою темою, Гоґвортсом, Українським Різдвом і Конохою](docs/media/store.webp)](docs/media/store.webp) | [![Галерея різдвяних шпалер](docs/media/scenes.webp)](docs/media/scenes.webp) |
 
 <a name="install"></a>
 
@@ -74,18 +79,18 @@ you can re-enable it over ADB. Test Home again and restore the stock launcher if
 
 ### Відеоінструкції
 
-Обери, як тобі зручніше встановити Okti TV. Кожен ролик охоплює також налаштування **Home**, вибір теми й перевірку оновлень.
+Обери, як тобі зручніше встановити Okti TV. Кожен ролик показує вибір теми й перевірку оновлень, а перші три — ще й налаштування **Home**.
 
 | Спосіб встановлення | Відео зі звуком · 1080p | Українські субтитри |
 | --- | --- | --- |
-| Браузер на телевізорі | [▶ Дивитися · 2:02](https://raw.githubusercontent.com/oktirus/OktiTVLauncher/main/docs/media/install-tv-browser.mp4) | [SRT](docs/media/install-tv-browser.srt) |
-| USB-накопичувач | [▶ Дивитися · 2:04](https://raw.githubusercontent.com/oktirus/OktiTVLauncher/main/docs/media/install-usb.mp4) | [SRT](docs/media/install-usb.srt) |
-| Телефон через Wi-Fi | [▶ Дивитися · 2:05](https://raw.githubusercontent.com/oktirus/OktiTVLauncher/main/docs/media/install-phone.mp4) | [SRT](docs/media/install-phone.srt) |
-| Комп’ютер через ADB | [▶ Дивитися · 2:16](https://raw.githubusercontent.com/oktirus/OktiTVLauncher/main/docs/media/install-adb.mp4) | [SRT](docs/media/install-adb.srt) |
+| Браузер на телевізорі | [▶ Дивитися · 2:01](https://oktitv.oktirus.site/site/install-tv-browser.mp4) | [SRT](docs/site/install-tv-browser.srt) |
+| USB-накопичувач | [▶ Дивитися · 2:09](https://oktitv.oktirus.site/site/install-usb.mp4) | [SRT](docs/site/install-usb.srt) |
+| Телефон через Wi-Fi | [▶ Дивитися · 2:05](https://oktitv.oktirus.site/site/install-phone.mp4) | [SRT](docs/site/install-phone.srt) |
+| Комп’ютер через ADB | [▶ Дивитися · 1:29](https://oktitv.oktirus.site/site/install-adb.mp4) | [SRT](docs/site/install-adb.srt) |
 
 Коротка адреса з відео [oktirus.site/tv](https://oktirus.site/tv) завантажує APK останнього стабільного релізу. Повна інструкція доступна на [сайті Okti TV](https://oktitv.oktirus.site/#install).
 
-У ролику про ADB додатково показано вимкнення штатного лаунчера Google TV. Для звичайного встановлення цей крок можна пропустити й налаштувати [кнопку Home](#home) через меню Okti TV.
+Після встановлення через ADB налаштуй [кнопку Home](#home) через меню Okti TV.
 
 ### Спосіб 2. Прямо з телевізора
 
@@ -106,7 +111,7 @@ you can re-enable it over ADB. Test Home again and restore the stock launcher if
 <details>
 <summary><strong>Спосіб 4. Через ADB з комп’ютера</strong></summary>
 
-Завантаж [Android SDK Platform Tools](https://developer.android.com/tools/releases/platform-tools) і [Okti TV 1.4.4](https://github.com/oktirus/OktiTVLauncher/releases/download/v1.4.4/OktiTV-1.4.4-debug.apk). Поклади APK у теку `platform-tools` і відкрий у ній PowerShell.
+Завантаж [Android SDK Platform Tools](https://developer.android.com/tools/releases/platform-tools) і [Okti TV](https://oktitv.oktirus.site/download/OktiTV.apk). Поклади APK у теку `platform-tools` і відкрий у ній PowerShell.
 
 У параметрах розробника телевізора ввімкни мережеве налагодження. Якщо потрібне сполучення, виконай `.\adb.exe pair IP:ПОРТ_СПОЛУЧЕННЯ` з адресою з екрана сполучення й введи код. Для підключення використай адресу з основного екрана налагодження. Нижче наведено приклад.
 
@@ -118,7 +123,7 @@ you can re-enable it over ADB. Test Home again and restore the stock launcher if
 Підтвердь підключення на телевізорі. Підстав ідентифікатор свого пристрою зі статусом `device`.
 
 ```powershell
-.\adb.exe -s 192.168.1.50:5555 install -r .\OktiTV-1.4.4-debug.apk
+.\adb.exe -s 192.168.1.50:5555 install -r .\OktiTV.apk
 .\adb.exe -s 192.168.1.50:5555 shell am start -n ua.oktirus.tv.okti/.MainActivity
 ```
 
@@ -144,10 +149,11 @@ you can re-enable it over ADB. Test Home again and restore the stock launcher if
 
 ## Магазин тем
 
-Натисни **Menu → Оформлення та теми → Магазин тем**. Вибери тему, натисни **Завантажити**, а після встановлення — **Застосувати**. У Конохі магазин розташований у розділі **Вигляд**.
+Натисни **Menu → Оформлення та теми → Магазин тем**. Вибери тему, натисни **Завантажити**, а після встановлення — **Застосувати**.
 
 | Тема | Шпалери | Навігація | Мінігра |
 | --- | ---: | ---: | --- |
+| Гоґвортс · Кінохроніки | 20 | 6 заклять | Політ над замком |
 | Наруто · Коноха | 18 | 10 технік | Ліс Конохи |
 | Українське Різдво | 25 | 7 ефектів | Різдвяний забіг |
 
@@ -157,7 +163,7 @@ you can re-enable it over ADB. Test Home again and restore the stock launcher if
 
 ## Налаштування й оновлення
 
-- **Шпалери й навігація.** На головному екрані вибери назву сцени або ефекту в меню праворуч над застосунками.
+- **Шпалери й навігація.** Меню праворуч на головному екрані відкриває їх в усіх темах: верхня кнопка — шпалери, середня — ефекти, нижня — бібліотеку.
 - **Звук і музика.** У налаштуваннях можна окремо змінити гучність музики та звуків навігації.
 - **Оновлення лаунчера.** Коли є нова версія, Okti TV пропонує її на головному екрані. Вибери **Завантажити → Встановити** й підтвердь дію в Android. Для ручної перевірки відкрий **Система й оновлення → Оновлення Okti TV**.
 - **Оновлення тем.** Лаунчер у фоні перевіряє встановлені теми з каталогу. Якщо нова анімація потребує новішої версії Okti TV, спочатку онови лаунчер.

@@ -99,7 +99,7 @@ video{width:100%;display:block;max-height:68vh;aspect-ratio:16/9;margin:16px 0;b
 dialog #subs{margin-left:16px}
 .gallery[hidden]{display:none}
 .themes{display:flex;justify-content:center;gap:4px;margin:0 auto 22px;padding:4px;background:#141518c9;border:1px solid var(--line);width:fit-content;border-radius:32px}
-.themes button{font-size:14px;padding:9px 16px;border-radius:24px;font-weight:600}
+.themes button{font-size:14px;padding:9px 16px;border-radius:24px;font-weight:600;white-space:nowrap}
 .themes [aria-pressed=true]{background:#ffad6924;color:var(--accent)}
 .stage{scroll-margin:32px}
 .light{pointer-events:none;top:8%}
@@ -120,15 +120,15 @@ dialog #subs{margin-left:16px}
 #release-status:not([hidden]){display:block;margin-top:6px}
 #release-status a{text-decoration:underline}
 #upcoming{scroll-margin-top:40px}
-.previews{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px;margin-top:32px}
-.previews img{display:block;width:100%;aspect-ratio:16/9;border-radius:14px}
-.previews h3{font-size:24px;letter-spacing:-.03em;margin:18px 0 6px}
-.previews p{margin:0;max-width:56ch}
+.next-theme{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:40px;align-items:center;margin-top:32px}
+.next-theme img{display:block;width:100%;aspect-ratio:16/9;border-radius:14px}
+.next-theme h3{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.03em;line-height:1.2;margin:0 0 12px}
+.next-theme p{margin:0 0 12px;max-width:44ch}
 .short-url{display:grid;gap:4px;justify-items:start;margin-bottom:24px;background:#ffffff06;padding:20px;border-radius:16px}
 .short-url strong{color:var(--accent);font-size:clamp(24px,3vw,36px);letter-spacing:-.03em}
 .short-url span{color:var(--muted);font-size:15px}
-@media(max-width:820px){nav{gap:14px;font-size:14px}.previews{gap:20px}}
-@media(max-width:720px){nav a:not([href="#install"]){display:none}.previews{grid-template-columns:1fr;gap:32px}}
+@media(max-width:820px){nav{gap:14px;font-size:14px}.next-theme{gap:24px}}
+@media(max-width:720px){nav a:not([href="#install"]){display:none}.next-theme{grid-template-columns:1fr;gap:20px}}
 
 #ai-install h4{margin:28px 0 12px;font-size:18px}
 .prompt-box{max-width:760px;padding:20px;border:1px solid var(--line);border-radius:16px;background:#ffffff06;margin-bottom:24px}
@@ -180,6 +180,7 @@ dialog #subs{margin-left:16px}
  .compare-section{margin-bottom:72px}
 }
 @media(max-width:390px){.themes button{font-size:12px;padding-inline:7px}.method-picker{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:350px){.themes{padding-inline:2px}.themes button{padding-inline:4px}}
 .short-url strong a{overflow-wrap:anywhere}
 #gallery-dialog{overflow:auto}
 #wizard-title:focus{outline:none}
