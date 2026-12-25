@@ -43,31 +43,92 @@ public final class UpdateInstaller {
         return Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
     }
 
+    interface PackageReader {
+        PackageInfo archive(String path, int flags);
+        PackageInfo installed(String packageName, int flags) throws PackageManager.NameNotFoundException;
+    }
+
     @SuppressWarnings("deprecation")
     public static void verifyPackage(Context context, File apk, ReleaseUpdate update) throws IOException {
         PackageManager manager = context.getPackageManager();
-        int flags = Build.VERSION.SDK_INT >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
-        PackageInfo archive = manager.getPackageArchiveInfo(apk.getAbsolutePath(), flags);
-        PackageInfo installed;
-        try { installed = manager.getPackageInfo(context.getPackageName(), flags); }
-        catch (PackageManager.NameNotFoundException error) { throw new IOException("Не вдалося перевірити встановлену версію.", error); }
-        if (archive == null || !context.getPackageName().equals(archive.packageName)
+        verifyPackage(new PackageReader() {
+            @Override public PackageInfo archive(String path, int flags) {
+                return manager.getPackageArchiveInfo(path, flags);
+            }
+            @Override public PackageInfo installed(String packageName, int flags) throws PackageManager.NameNotFoundException {
+                return manager.getPackageInfo(packageName, flags);
+            }
+        }, context.getPackageName(), apk, update);
+    }
+
+    @SuppressWarnings("deprecation")
+    static void verifyPackage(PackageReader reader, String packageName, File apk, ReleaseUpdate update) throws IOException {
+        String path = apk.getAbsolutePath();
+        PackageInfo archive = loadArchiveInfo(reader, path);
+        PackageInfo installed = loadInstalledInfo(reader, packageName);
+        if (archive == null || !packageName.equals(archive.packageName)
                 || versionCode(archive) != update.versionCode || versionCode(archive) <= versionCode(installed)) {
             throw new IOException("APK має інший застосунок або невідповідну версію.");
         }
         Set<String> actual = signingCertificates(archive);
-        if (actual.isEmpty() || !actual.equals(signingCertificates(installed))) {
+        Set<String> expected = signingCertificates(installed);
+        if (actual.isEmpty() || !actual.equals(expected)) {
             throw new IOException("Підпис APK відрізняється від установленого лаунчера. Встановлення скасовано.");
         }
     }
 
     @SuppressWarnings("deprecation")
-    private static Set<String> signingCertificates(PackageInfo info) {
-        Signature[] signatures = Build.VERSION.SDK_INT >= 28
-                ? (info.signingInfo == null ? null : info.signingInfo.getApkContentsSigners()) : info.signatures;
+    private static PackageInfo loadArchiveInfo(PackageReader reader, String path) {
+        if (Build.VERSION.SDK_INT < 28) {
+            return reader.archive(path, PackageManager.GET_SIGNATURES);
+        }
+        PackageInfo info = reader.archive(path, PackageManager.GET_SIGNING_CERTIFICATES);
+        if (info != null && !signingCertificates(info).isEmpty()) return info;
+        // Android 9-11 AOSP bug (b/159537841): getPackageArchiveInfo leaves signingInfo null
+        // when called with GET_SIGNING_CERTIFICATES alone unless legacy GET_SIGNATURES is included.
+        PackageInfo combined = reader.archive(path, PackageManager.GET_SIGNING_CERTIFICATES | PackageManager.GET_SIGNATURES);
+        if (combined != null && !signingCertificates(combined).isEmpty()) return combined;
+        PackageInfo legacy = reader.archive(path, PackageManager.GET_SIGNATURES);
+        if (legacy != null && !signingCertificates(legacy).isEmpty()) return legacy;
+        return info != null ? info : (combined != null ? combined : legacy);
+    }
+
+    @SuppressWarnings("deprecation")
+    private static PackageInfo loadInstalledInfo(PackageReader reader, String packageName) throws IOException {
+        try {
+            if (Build.VERSION.SDK_INT < 28) {
+                PackageInfo info = reader.installed(packageName, PackageManager.GET_SIGNATURES);
+                if (info == null) throw new IOException("Не вдалося перевірити встановлену версію.");
+                return info;
+            }
+            PackageInfo info = reader.installed(packageName, PackageManager.GET_SIGNING_CERTIFICATES);
+            if (info != null && !signingCertificates(info).isEmpty()) return info;
+            PackageInfo combined = reader.installed(packageName, PackageManager.GET_SIGNING_CERTIFICATES | PackageManager.GET_SIGNATURES);
+            if (combined != null && !signingCertificates(combined).isEmpty()) return combined;
+            PackageInfo legacy = reader.installed(packageName, PackageManager.GET_SIGNATURES);
+            if (legacy != null && !signingCertificates(legacy).isEmpty()) return legacy;
+            PackageInfo fallback = info != null ? info : (combined != null ? combined : legacy);
+            if (fallback == null) throw new IOException("Не вдалося перевірити встановлену версію.");
+            return fallback;
+        } catch (PackageManager.NameNotFoundException error) {
+            throw new IOException("Не вдалося перевірити встановлену версію.", error);
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    static Set<String> signingCertificates(PackageInfo info) {
         Set<String> result = new HashSet<>();
+        if (info == null) return result;
+        Signature[] signatures = null;
+        if (Build.VERSION.SDK_INT >= 28 && info.signingInfo != null) {
+            signatures = info.signingInfo.getApkContentsSigners();
+        }
+        if (signatures == null || signatures.length == 0) {
+            signatures = info.signatures;
+        }
         if (signatures != null) {
             for (Signature signature : signatures) {
+                if (signature == null) continue;
                 result.add(GitHubReleaseClient.hex(GitHubReleaseClient.sha256().digest(signature.toByteArray())));
             }
         }
