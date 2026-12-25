@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Okti TV — український лаунчер для Android TV та Google TV</title>
+<meta name="description" content="Завантаж Okti TV для Android TV або Google TV. Подивись огляд, обери тему й встанови APK за відеоінструкцією з українськими субтитрами.">
+<link rel="canonical" href="https://oktitv.oktirus.site/">
+<meta property="og:title" content="Okti TV · Новий домашній екран для твого ТВ">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://oktitv.oktirus.site/">
+<meta property="og:description" content="Український лаунчер для Android TV та Google TV. Подивись огляд, обери тему та встанови Okti TV за інструкцією.">
+<meta property="og:image" content="https://oktitv.oktirus.site/media/christmas.webp">
+<meta property="og:image:alt" content="Головний екран Okti TV з темою «Українське Різдво»">
+<link rel="icon" href="site/logo.svg">
+<link rel="stylesheet" href="site/style.css">
+<script defer src="site/page.js?v=20261219"></script>
+</head>
+<body id="top">
+<a class="skip" href="#main">До вмісту</a>
+<header class="wrap">
+  <a class="brand" href="#top"><img loading="lazy" src="site/logo.svg" width="40" height="36" alt="">Okti TV</a>
+  <button type="button" class="menu-button" aria-controls="site-nav" aria-expanded="false" hidden>Меню</button>
+  <nav id="site-nav" aria-label="Розділи"><a href="#screens">Можливості</a><a href="#upcoming">Майбутні теми</a><a href="#install">Встановлення</a><a href="#faq">Запитання</a></nav>
+  <a class="github" href="https://github.com/oktirus/OktiTVLauncher">GitHub <span aria-hidden="true">↗</span></a>
+</header>
+<main id="main">
+<section class="wrap hero">
+  <div class="pitch">
+    <div class="platform"><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8"/></svg>Android TV <span>·</span> Google TV</div>
+    <h1>Новий домашній екран<br><em>для твого ТВ</em></h1>
+    <p>Український лаунчер для Android TV та Google TV. Змінюй теми, шпалери, музику й анімації. Залишай на головному екрані лише те, чим користуєшся.</p>
+    <div class="actions">
+      <a class="cta" data-apk href="https://oktitv.oktirus.site/download/OktiTV.apk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Завантажити APK</a>
+      <a class="watch" href="media/okti-tv.mp4" id="watch-overview"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path fill="currentColor" stroke="none" d="M10 7.5v9l7-4.5z"/></svg>Огляд · 1:17</a>
+    </div>
+    <a class="install-shortcut" href="#install">Як встановити</a>
+    <small><a id="release" href="https://github.com/oktirus/OktiTVLauncher/releases/tag/v1.4.4">Версія <span data-version>1.4.4</span></a> · <span id="size">731 КіБ</span> · Android 8.0 і новіші</small>
+    <p class="home-note">Можна спробувати зі штатною кнопкою Home.</p>
+    <small id="release-status" role="status" hidden>Не вдалося перевірити версію. <a href="https://github.com/oktirus/OktiTVLauncher/releases/latest">Перевірити на GitHub ↗</a></small>
+  </div>
+  <div class="stage" id="screens">
+    <div class="themes" role="group" aria-label="Що показати на телевізорі">
+      <button data-theme="overview" aria-pressed="false">▶ Огляд</button>
+      <button data-theme="winter" aria-pressed="true">Українське Різдво</button>
+      <button data-theme="konoha" aria-pressed="false">Коноха</button>
+      <button data-theme="base" aria-pressed="false">Базова</button>
+    </div>
+    <img class="light" src="media/christmas.webp" alt="">
+    <div class="tv"><button type="button" id="enlarge" aria-label="Відкрити знімок на весь екран"><img id="screen" src="media/christmas.webp" alt="Колядники з різдвяною зіркою та обрані застосунки"></button><video id="tv-video" controls playsinline preload="none" tabindex="-1" hidden aria-label="Відеоогляд Okti TV"></video></div>
+    <div class="video-actions" hidden><button type="button" id="toggle-video">Пауза</button><button type="button" id="toggle-sound">Вимкнути звук</button></div>
+    <div class="controls"><button aria-label="Попередній екран">←</button><span aria-live="polite" id="caption">Головний екран</span><button aria-label="Наступний екран">→</button></div>
+  </div>
+</section>
+<section id="overview" class="wrap">
+  <h2>Огляд лаунчера</h2>
+  <div class="gallery" data-group="winter">
+    <button aria-pressed="true" data-info="У темі «Українське Різдво» можна вибрати одну з 25 зимових сцен і ввімкнути колядки."><img src="media/christmas.webp" alt="Колядники з різдвяною зіркою та обрані застосунки">Головний екран</button>
+    <button aria-pressed="false" data-info="Стрілками на пульті переходь між застосунками. Зірка покаже, який із них відкриється після натискання OK."><img loading="lazy" src="site/winter-48.webp" alt="Зірка над іконкою на тлі засніженої хати">Різдвяна зірка</button>
+    <button aria-pressed="false" data-info="Щоб змінити шпалери, вибери назву сцени під цитатою й натисни OK."><img loading="lazy" src="media/scenes.webp" alt="Галерея зимових сцен">Шпалери</button>
+    <button aria-pressed="false" data-info="Вибери значок гри на головному екрані. Натисни OK для старту, ↑ для стрибка та ↓ для підкату."><img loading="lazy" src="site/winter-70.webp" alt="Зимовий забіг серед ялинок">Різдвяний забіг</button>
+  </div>
+  <div class="gallery" data-group="konoha" hidden>
+    <button aria-pressed="false" data-info="На головному екрані видно шість обраних застосунків. Утримуй OK на картці, щоб змінити її місце."><img loading="lazy" src="media/konoha.webp" alt="Наруто біля будинків Конохи">Головний екран</button>
+    <button aria-pressed="false" data-info="Обери одну з десяти технік для переходу між застосунками."><img src="media/techniques.webp" alt="Вибір техніки навігації">Техніки</button>
+    <button aria-pressed="false" data-info="У Конохі є 18 сцен. Коли повернешся до теми, на екрані залишиться твоя улюблена."><img loading="lazy" src="site/konoha-scenes.webp" alt="Галерея сцен Конохи">Шпалери</button>
+    <button aria-pressed="false" data-info="Вибери героя стрілками ліворуч або праворуч і почни забіг кнопкою OK."><img loading="lazy" src="media/runner.webp" alt="Забіг лісовою стежкою">Ліс Конохи</button>
+  </div>
+  <div class="gallery" data-group="base" hidden>
+    <button aria-pressed="false" data-info="Базова тема відкривається після встановлення. Набір іконок залежить від застосунків на твоєму телевізорі."><img loading="lazy" src="site/base.webp" alt="Іконки Live TV, налаштувань, Play Store та Play Games">Головний екран</button>
+    <button aria-pressed="false" data-info="У магазині можна завантажити інше оформлення. Перелік тем на телевізорі може відрізнятися від знімка."><img loading="lazy" src="site/base-store.webp" alt="Магазин у базовій темі">Магазин тем</button>
+    <button aria-pressed="false" data-info="Мінігра вже є в базовій темі. Для керування вистачить пульта."><img loading="lazy" src="site/base-run.webp" alt="Синя комета долає перешкоди під зоряним небом">Okti Runner</button>
+  </div>
+  <p id="info" aria-live="polite">У темі «Українське Різдво» можна вибрати одну з 25 зимових сцен і ввімкнути колядки.</p>
+</section>
+<p class="wrap motto">Улюблені застосунки<br>в одному ряду.</p>
+<section id="comparison" class="wrap compare-section">
+  <h2>Той самий телевізор. Інший головний екран.</h2>
+  <div class="comparison">
+    <img loading="lazy" src="media/konoha.webp" alt="Головний екран Okti TV з темою «Наруто · Коноха»">
+    <img loading="lazy" class="before-image" src="site/compare-stock.webp" alt="Стандартний головний екран Android TV">
+  </div>
+  <label class="compare-control"><span>Android TV</span><input type="range" aria-label="Показати більше Okti TV" min="0" max="100" value="50"><span>Okti TV</span></label>
+  <p class="note">Стандартний Android TV і головний екран Okti TV з темою «Наруто · Коноха».</p>
+</section>
+<section id="upcoming" class="wrap">
+  <h2>Майбутні теми</h2>
+  <p>Ці теми ще не доступні в магазині. Ось як вони виглядають у тестовій версії Okti TV.</p>
+  <div class="previews">
+    <article>
+      <img loading="lazy" src="site/ghibli.webp" alt="Тоторо під деревом, сонячний ліс і тематичні іконки застосунків">
+      <h3>Долина Ghibli</h3>
+      <p>Лісова стежка, сонце між гілками й маленькі духи, які рухаються за пультом від іконки до іконки.</p>
+    </article>
+    <article>
+      <img loading="lazy" src="site/hogwarts.webp" alt="Вечірня вуличка з ліхтарями й золотим сничем над іконкою">
+      <h3>Гоґвортс · Кінохроніки</h3>
+      <p>Вечірні вулиці й краєвиди замку. Обери, хто супроводжуватиме тебе між застосунками — золотий снич чи сова.</p>
+    </article>
+  </div>
+</section>
+<section id="compatibility" class="wrap block">
+  <h2>Сумісність</h2>
+  <p><b>Android TV або Google TV з Android 8.0 і новішою версією.</b> Підійдуть телевізори й приставки. На телевізорах із Tizen, webOS чи іншою системою потрібна окрема Android TV приставка.</p>
+  <p>Встановлення перевіряли на TCL Smart TV Pro (Android 12) та в емуляторі Android TV. Доступність налаштувань Home і налагодження залежить від прошивки. На Xiaomi, Sony, Philips та інших моделях спочатку перевір систему й версію Android.</p>
+</section>
+<section id="install" class="wrap block">
+  <h2>Як встановити Okti TV</h2>
+  <p>Потрібен телевізор або приставка з Android TV чи Google TV на Android 8.0 або новішому. Версію можна перевірити в <b>Налаштування → Система → Про пристрій</b>.</p>
+  <aside class="notice"><b>Перед встановленням</b><p>Встановлення поза Google Play відбувається на твій ризик. Ми не несемо відповідальності за можливі збої чи втрату даних. Штатний Home можна залишити активним.</p></aside>
+  <h3>1. Обери спосіб встановлення</h3>
+
+  <div id="method-picker" class="method-picker" hidden aria-label="Способи встановлення"></div>
+  <div class="methods">
+    <details id="ai-install"><summary>З ШІ на комп’ютері</summary>
+      <p>Підготуй комп’ютер і пульт. Агент виконає команди на комп’ютері, а ти підтвердиш підключення на телевізорі. Кабель не потрібен.</p>
+      <h4>На комп’ютері</h4>
+      <ol>
+        <li>Підключи комп’ютер і телевізор до однієї домашньої мережі Wi-Fi. Залиш телевізор увімкненим.</li>
+        <li>Обери одного агента. Підійде <a href="https://antigravity.google/pricing/">Google Antigravity</a> (можна скористатися безкоштовним тарифом), <a href="https://openai.com/codex/">Codex</a> або <a href="https://claude.com/product/claude-code">Claude Code</a>.</li>
+        <li>Установи й запусти агента <b>на комп’ютері в застосунку або терміналі</b>. Увійди в обліковий запис. Створи порожню папку OktiTV й відкрий її в агенті як локальний проєкт. Якщо працюєш у терміналі, запусти агента з цієї папки. Звичайний чат у браузері без доступу до команд комп’ютера не зможе підключитися до ТВ.</li>
+      </ol>
+      <h4>На телевізорі</h4>
+      <ol>
+        <li>Відкрий <b>Налаштування → Система → Про пристрій</b>. Запиши модель телевізора. Знайди «Збірка ОС Android TV» або «Номер збірки» й натисни OK сім разів. Якщо телевізор просить PIN, введи його пультом.</li>
+        <li>Повернися на один рівень назад. Відкрий <b>Для розробників</b> і ввімкни «Бездротове налагодження» або «Налагодження через мережу». На деяких моделях цей пункт називається «Налагодження ADB» або «Налагодження USB».</li>
+        <li>Запиши IP-адресу й порт, якщо він відображається. Якщо адреси немає, подивись її в <b>Налаштування → Мережа й Інтернет → твоя мережа Wi-Fi</b>. Якщо не знаходиш налагодження, скажи агенту модель телевізора або вибери спосіб через USB.</li>
+      </ol>
+      <h4>Скопіюй промпт для агента</h4>
+      <div class="prompt-box">
+        <p id="install-prompt" lang="en">Ask for the TV model and address, then connect over ADB using https://github.com/Gathin23/cleanyourtv. Clean up apps only on request and with package-by-package approval. Download the latest stable Okti TV APK from https://github.com/oktirus/OktiTVLauncher/releases/latest, verify its SHA-256 against update.json, then install or update it without clearing data. Launch Okti TV and verify the installed version. Set it as the default Home app through Android settings. Ask the user to test the Home button from another app. If the TV blocks the Home setting, offer Okti TV’s Home redirect and keep the stock launcher enabled. Otherwise, disable the stock launcher only after the user explicitly approves the exact package and you confirm you can re-enable it over ADB. Test Home again and restore the stock launcher if it fails.</p>
+        <button type="button" id="copy-prompt" hidden>Скопіювати промпт</button>
+        <span role="status" id="copy-result"></span>
+      </div>
+      <ol>
+        <li>Встав текст у вікно агента й надішли. Коли він запитає, вкажи модель і адресу ТВ. Агент скористається інструкцією з <a href="https://github.com/Gathin23/cleanyourtv">Clean Your TV</a> для підключення. Якщо на комп’ютері бракує ADB, агент може попросити дозвіл завантажити інструменти Android SDK Platform Tools.</li>
+        <li>Коли на екрані ТВ з’явиться запит на підключення твого комп’ютера, натисни <b>Дозволити</b>. Якщо потрібен код, відкрий «Бездротове налагодження → Створити пару за допомогою коду». Покажи агенту адресу й порт із цього вікна, а одноразовий код введи в терміналі під час сполучення. Для самого підключення повернись на основний екран налагодження й уточни порт.</li>
+        <li><b>Очищення необов’язкове.</b> Якщо хочеш вимкнути зайві застосунки, напиши про це разом із промптом. Попроси пояснити кожен пункт і погодь лише знайомі застосунки. Якщо сумніваєшся, пропусти очищення.</li>
+        <li>Дочекайся запуску Okti TV й обери його як домашній екран, коли агент попросить. Відкрий інший застосунок і натисни Home на пульті. Якщо захочеш вимкнути штатний лаунчер, погодь це окремо з агентом і перевір Home ще раз. Після перевірки вимкни налагодження. Якщо підключення не вдалося, теж вимкни його й обери інший спосіб.</li>
+      </ol>
+      <p>Якщо бачиш головний екран Okti TV, встановлення завершено. Переходь одразу до <a href="#choose-theme">вибору теми</a>.</p>
+    </details>
+    <details><summary>З браузера на смарт ТВ</summary>
+      <aside class="short-url"><b>Коротка адреса для пульта</b>
+        <strong><a href="https://oktitv.oktirus.site/download/OktiTV.apk">oktirus.site/tv</a></strong>
+        <span>Введи адресу в браузері телевізора. Почнеться завантаження OktiTV.apk.</span>
+      </aside>
+      <ol>
+        <li>На телевізорі відкрий браузер. Якщо його немає, у Google Play знайди <b>TV Bro</b>, натисни «Встановити», потім «Відкрити».</li>
+        <li>Якщо читаєш з телефона чи комп’ютера, введи в браузері телевізора адресу цієї сторінки<span id="site-address"></span>. На телевізорі натисни <a data-apk href="https://oktitv.oktirus.site/download/OktiTV.apk">«Завантажити APK»</a>.</li>
+        <li>Дочекайся завершення завантаження. У меню браузера відкрий <b>Завантаження (Downloads)</b> і натисни OK на файлі <b><span data-filename>OktiTV.apk</span></b>. Підтвердь встановлення.</li>
+      </ol>
+      <a href="site/install-tv-browser.mp4" data-video="Встановлення через браузер">Дивитися інструкцію · 1:56</a>
+    </details>
+    <details><summary>Через USB</summary>
+      <ol>
+        <li>На комп’ютері натисни <a data-apk href="https://oktitv.oktirus.site/download/OktiTV.apk">«Завантажити APK»</a>. У папці «Завантаження» знайди <b><span data-filename>OktiTV.apk</span></b>.</li>
+        <li>Встав флешку в комп’ютер, скопіюй на неї файл без розпакування. Дочекайся завершення копіювання, безпечно витягни флешку й під’єднай її до USB на телевізорі.</li>
+        <li>На телевізорі відкрий файловий менеджер. Якщо його немає, встанови <b>X-plore File Manager</b> з Google Play. Дозволь доступ до файлів, коли з’явиться запит.</li>
+        <li>Вибери USB або назву флешки, знайди файл Okti TV з розширенням .apk і натисни OK. Далі підтвердь встановлення.</li>
+      </ol>
+      <a href="site/install-usb.mp4" data-video="Встановлення з флешки">Дивитися інструкцію · 2:04</a>
+    </details>
+    <details><summary>З телефона Android</summary>
+      <ol>
+        <li>Підключи телефон і телевізор до однієї домашньої мережі Wi-Fi. На обох пристроях знайди в Google Play і встанови <b>Send Files to TV</b>.</li>
+        <li>На телефоні натисни <a data-apk href="https://oktitv.oktirus.site/download/OktiTV.apk">«Завантажити APK»</a>. Залиши файл у папці завантажень. На телефоні його відкривати не потрібно.</li>
+        <li>Запусти Send Files to TV на обох пристроях і дозволь доступ до файлів. На телевізорі вибери <b>Receive</b> (отримати).</li>
+        <li>На телефоні вибери <b>Send</b> (надіслати) → Download → <span data-filename>OktiTV.apk</span>. Натисни назву свого телевізора й дочекайся завершення передачі.</li>
+        <li>На телевізорі вибери отриманий файл і натисни <b>Open</b>. Якщо файл не відкрився, знайди його в папці Download через файловий менеджер, наприклад X-plore з Google Play. Далі підтвердь встановлення.</li>
+      </ol>
+      <a href="site/install-phone.mp4" data-video="Встановлення з телефона">Дивитися інструкцію · 2:00</a>
+    </details>
+    <details><summary>З комп’ютера через ADB</summary>
+      <p>Цей спосіб для Windows і телевізорів із бездротовим налагодженням. Якщо такого пункту немає, вибери USB або телефон.</p>
+      <ol>
+        <li>Підключи ПК і телевізор до однієї домашньої мережі. Завантаж <a data-apk href="https://oktitv.oktirus.site/download/OktiTV.apk">APK</a> та <a href="https://developer.android.com/tools/releases/platform-tools">SDK Platform Tools for Windows</a>. Розпакуй ZIP і поклади APK у папку з adb.exe.</li>
+        <li>На ТВ відкрий Налаштування → Система → Про пристрій. Натисни OK на номері збірки Android TV сім разів, доки не з’явиться повідомлення про режим розробника.</li>
+        <li>Повернись у «Система» → «Для розробників», увімкни «Бездротове налагодження» та вибери сполучення за кодом.</li>
+        <li>На ПК у папці з adb.exe введи в адресному рядку Провідника <b>powershell</b> і натисни Enter. У команді заміни адресу й порт прикладу на дані з вікна коду. Натисни Enter і введи код із ТВ.<code>.\adb.exe pair 192.168.1.50:37123</code></li>
+        <li>Повернися на основний екран бездротового налагодження. Використай вказані там IP та порт для підключення. Порт зазвичай інший. Вводь по одній команді.<code>.\adb.exe connect 192.168.1.50:40231</code><code>.\adb.exe devices -l</code></li>
+        <li>Підтвердь запит на ТВ, якщо він з’явиться. Знайди телевізор зі статусом <b>device</b>. У наступній команді підстав його ідентифікатор із першої колонки замість прикладу.<code>.\adb.exe -s 192.168.1.50:40231 install -r .\<span data-filename>OktiTV.apk</span></code></li>
+        <li>Після <b>Success</b> вимкни бездротове налагодження. Відкрий Okti TV у списку застосунків і перейди до вибору теми. Штатний лаунчер можна залишити активним.</li>
+      </ol>
+      <a href="site/install-adb.mp4" data-video="Встановлення через ADB">Дивитися інструкцію · 1:24</a>
+    </details>
+  </div>
+
+  <div id="confirm-install"><h3>2. Підтвердь встановлення</h3>
+  <ol>
+    <li>Якщо відразу бачиш кнопку <b>Встановити</b>, натисни її. Якщо Android заблокував встановлення з цього джерела, у вікні повідомлення вибери <b>Налаштування</b>.</li>
+    <li>У списку «Встановлення невідомих застосунків» дозволь встановлення лише програмі, з якої відкрив файл. Це може бути браузер, файловий менеджер або Send Files to TV. Натисни «Назад», за потреби відкрий APK знову й вибери <b>Встановити</b>.</li>
+    <li>Дочекайся повідомлення про успішне встановлення. Натисни <b>Відкрити</b>. Якщо вибрав «Готово», знайди Okti TV серед застосунків телевізора.</li>
+  </ol>
+  <p>Після встановлення повернись у системні налаштування → Застосунки → Спеціальний доступ → Встановлення невідомих застосунків і вимкни наданий дозвіл. Назви меню можуть відрізнятися.</p>
+  </div>
+  <div id="theme-step"><h3 id="choose-theme">3. Вибери тему</h3>
+  <p>Спочатку відкриється темно-синій екран з іконками. Якщо з’явиться запит про домашній екран, вибери <b>Пізніше</b>, щоб спершу спробувати лаунчер.</p>
+  <ol>
+    <li>Пультом вибери значок налаштувань угорі праворуч і натисни OK. Відкрий <b>Оформлення та теми → Магазин тем</b>.</li>
+    <li>Вибери «Українське Різдво» або «Наруто · Коноха». Натисни <b>Завантажити</b>, дочекайся завершення й вибери <b>Застосувати</b>.</li>
+    <li>Повернись кнопкою «Назад». Стрілками вибери застосунок і натисни OK. Якщо хочеш відкривати Okti TV кнопкою з будиночком, <a href="#home">налаштуй Home</a>.</li>
+  </ol>
+  </div>
+  <div id="wizard"></div>
+</section>
+<section id="news" class="wrap block">
+  <h2>Що нового</h2>
+  <p id="release-notes">У 1.4.4 виправлено рух сови в Гоґвортсі. Лаунчер продовжує перевіряти оновлення, поки відкритий головний екран.</p>
+  <a id="release-history" href="https://github.com/oktirus/OktiTVLauncher/releases">Усі релізи на GitHub ↗</a>
+</section>
+<section id="faq" class="wrap block">
+  <h2>Часті запитання</h2>
+  <details><summary>Чи підійде мій телевізор?</summary><p>Потрібен Android TV або Google TV на Android 8.0 чи новішому. Для Tizen і webOS підійде зовнішня приставка з Android TV.</p></details>
+  <details><summary>Чи можна спробувати без зміни Home?</summary><p>Так. Відкрий Okti TV зі списку застосунків. Кнопка Home і далі вестиме на звичний екран.</p></details>
+  <details id="home"><summary>Як відкривати Okti TV кнопкою Home?</summary><p>У базовій темі відкрий Налаштування → Телевізор і HOME → Домашній екран. Вибери Okti TV на постійній основі. Якщо Google TV не дає вибору, скористайся службою «Okti TV після Home» у тому самому розділі й увімкни її у спеціальних можливостях Android.</p></details>
+  <details><summary>Як повернути попередній екран?</summary><p>Вимкни службу «Okti TV після Home», якщо вмикав її. У налаштуваннях Android вибери попередній домашній застосунок.</p></details>
+  <details><summary>Де взяти додаткові теми?</summary><p>Базова тема вже в APK. Натисни Menu → Оформлення та теми → Магазин тем. У Конохі магазин у розділі «Вигляд». Перелік залежить від <a href="https://github.com/oktirus/OktiTVThemes">каталогу на GitHub</a>.</p></details>
+  <details><summary>Як оновити лаунчер і теми?</summary><p>Okti TV запропонує оновлення на головному екрані. Перевірити вручну можна в розділі «Система й оновлення». Теми оновлюються окремо. Для нових анімацій іноді потрібно спершу оновити лаунчер.</p></details>
+  <h3>Якщо щось пішло не так</h3>
+  <details><summary>Телевізор не бачить APK</summary><p>Відкрий папку «Завантаження» або USB у файловому менеджері й дозволь доступ до файлів. Розширення має бути .apk. Якщо завантаження перервалося, отримай файл повторно.</p></details>
+  <details><summary>Android не встановлює APK</summary><p>Перевір версію Android і дозвіл застосунку, з якого відкрив APK. Якщо встановлено іншу збірку Okti TV з несумісним підписом, повторне завантаження не допоможе. Видалення попередньої збірки стирає її локальні налаштування.</p></details>
+  <details><summary>ADB не бачить телевізор</summary><p>Перевір, що обидва пристрої в одній домашній мережі, налагодження ввімкнено і запит на ТВ підтверджено. Для створення пари й підключення часто потрібні різні порти. Якщо ADB не працює, спробуй браузер, USB або телефон.</p></details>
+  <details><summary>Як повернути Home і видалити Okti TV?</summary><p>Вимкни службу «Okti TV після Home», якщо її вмикав. У системних налаштуваннях поверни штатний домашній екран. Далі відкрий Налаштування → Застосунки → Okti TV → Видалити. Дані Okti TV буде стерто.</p></details>
+  <h3 id="privacy">Дозволи й конфіденційність</h3>
+  <p>Okti TV використовує інтернет для завантаження тем і перевірки оновлень. Дозвіл на встановлення з цього джерела потрібен, якщо встановлюєш оновлення APK з Okti TV. Служба спеціальних можливостей «Okti TV після Home» потрібна тільки для повернення у лаунчер після натискання Home на сумісних пристроях. Її можна вимкнути в налаштуваннях Android.</p>
+  <p>Сайт підраховує відвідування й завантаження APK без рекламних трекерів, cookie та запису IP-адрес у статистику.</p>
+  <a class="report-link" href="https://github.com/oktirus/OktiTVLauncher/issues/new?title=Okti%20TV%3A%20&amp;body=%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D1%8C%20%D0%A2%D0%92%3A%0AAndroid%3A%0AOkti%20TV%3A%0A%D0%9A%D1%80%D0%BE%D0%BA%D0%B8%20%D0%B4%D0%BB%D1%8F%20%D0%B2%D1%96%D0%B4%D1%82%D0%B2%D0%BE%D1%80%D0%B5%D0%BD%D0%BD%D1%8F%3A%0A">Повідомити про помилку на GitHub ↗</a>
+</section>
+<div class="wrap end"><a class="cta" data-apk href="https://oktitv.oktirus.site/download/OktiTV.apk">Завантажити APK · <span data-version>1.4.4</span></a></div>
+</main>
+<footer class="wrap"><a href="#top">Okti TV ↑</a><span>Фанатський проєкт Oktirus</span><a href="https://github.com/oktirus/OktiTVLauncher/issues">Повідомити про проблему ↗</a></footer>
+<dialog id="gallery-dialog" aria-label="Знімки Okti TV"><div><strong id="gallery-caption"></strong><button type="button" data-close aria-label="Закрити галерею">×</button></div><img alt=""><div class="gallery-tools"><button type="button" id="gallery-prev" aria-label="Попередній знімок">←</button><button type="button" id="zoom-image" aria-pressed="false" aria-label="Масштаб">+</button><button type="button" id="gallery-next" aria-label="Наступний знімок">→</button></div></dialog>
+<dialog id="video-dialog" aria-labelledby="video-title"><div><strong id="video-title"></strong><button aria-label="Закрити відео">×</button></div><video controls playsinline></video><a id="fallback">Відкрити файл MP4</a> <a id="subs" hidden>Субтитри SRT</a></dialog>
+</body>
+</html>
